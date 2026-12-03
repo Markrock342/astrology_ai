@@ -1,5 +1,5 @@
 import { prisma } from "@/server/db";
-import type { BirthInputSnapshot, ChartJson } from "@/types/chart";
+import { FORMULA_LAGNA_METHOD, type BirthInputSnapshot, type ChartJson } from "@/types/chart";
 import { DISPLAY_TIMEZONE } from "@/config/constants";
 import {
   assertUsableEngineChart,
@@ -84,7 +84,11 @@ export async function getOrComputeDailyTransit(
     });
     if (cached?.chartJson) {
       const chart = cached.chartJson as unknown as ChartJson;
-      if (isUsableEngineChart(chart)) return chart;
+      // A locally computed transit from an older engine (Mars, Dec 2026) is redone.
+      const currentEngine =
+        chart.meta?.calculationSource === "myhora-scrape" ||
+        chart.meta?.formulaLagna === FORMULA_LAGNA_METHOD;
+      if (isUsableEngineChart(chart) && currentEngine) return chart;
     }
   }
 
