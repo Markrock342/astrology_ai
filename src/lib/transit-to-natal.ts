@@ -98,7 +98,15 @@ const CONTACT_ORDER: AspectKind[] = ["กุม", "เล็ง", "ตรีโ�
 
 export function formatTransitToNatalForPrompt(
   links: TransitNatalLink[],
-  opts: { horizon?: boolean; focusHouses?: number[] } = {},
+  opts: {
+    horizon?: boolean;
+    focusHouses?: number[];
+    /**
+     * Planet name → "กำเนิดเป็นศรี · ปีนี้เป็นกาลกิณีจร". Put on the line itself
+     * so the model never has to look a planet up in two lists and swap them.
+     */
+    taksaTag?: (planet: string) => string | null;
+  } = {},
 ): string[] {
   const tag = opts.horizon ? "[transit_horizon_to_natal]" : "[transit_to_natal]";
   const when = opts.horizon ? "ดาวจรปลายช่วง" : "ดาวจร";
@@ -122,9 +130,14 @@ export function formatTransitToNatalForPrompt(
       : "ไม่ทราบเรือนเพราะไม่มีลัคนาเดิม";
     const contacts = [...link.contacts]
       .sort((a, b) => CONTACT_ORDER.indexOf(a.kind) - CONTACT_ORDER.indexOf(b.kind))
-      .map((c) => `${c.kind}${c.natalBody === "ลัคนา" ? "ลัคนาเดิม" : `${c.natalBody}เดิม`}`);
+      .map((c) => {
+        const body = c.natalBody === "ลัคนา" ? "ลัคนาเดิม" : `${c.natalBody}เดิม`;
+        const tag = c.natalBody === "ลัคนา" ? null : opts.taksaTag?.(c.natalBody);
+        return `${c.kind}${body}${tag ? ` (${tag})` : ""}`;
+      });
+    const ownTag = opts.taksaTag?.(link.transitPlanet);
     lines.push(
-      `- ${link.transitPlanet}จร ราศี${link.transitSign} · ${where}${focus.has(link.natalHouse) ? " (ภพของเรื่องที่ถาม)" : ""}` +
+      `- ${link.transitPlanet}จร${ownTag ? ` (${ownTag})` : ""} ราศี${link.transitSign} · ${where}${focus.has(link.natalHouse) ? " (ภพของเรื่องที่ถาม)" : ""}` +
         (contacts.length ? ` · ${contacts.join(" · ")}` : " · ไม่ทำมุมกับดาวเดิม"),
     );
   }

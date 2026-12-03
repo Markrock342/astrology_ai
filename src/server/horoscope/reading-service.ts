@@ -117,7 +117,7 @@ import { rewriteWrongClaims } from "@/server/ai/fact-repair";
 import { leadWithDay } from "@/lib/day-scan";
 import { isCompatibilityQuestion, matchAskedPeriod, tidyAnswer } from "@/lib/answer-tidy";
 import { formatQuestionFocus, questionTopics } from "@/lib/question-topics";
-import { computeTransitTaksaByAge } from "@/lib/taksa";
+import { computeTaksaTwoLayers, formatTaksaTwoStepForPrompt, transitRoleSlots } from "@/lib/taksa-two-step";
 
 export { buildKnowledgePrompt } from "@/server/horoscope/knowledge-retrieval";
 
@@ -627,15 +627,14 @@ async function runReading(
   // Not for a day pick or day check either: there a day's role comes from the
   // birth ทักษา ("วันอุตสาหะของคุณ"), and a year's ทักษาจร beside it ("ศรีจร =
   // เสาร์") read as the same Saturday being both bad and good.
-  const taksaSlots =
+  // Both layers, planet by planet (A, Dec 2026: the answers mixed ทักษากำเนิด
+  // with ทักษาจร when left to look each planet up in two separate lists).
+  const taksaLayers =
     !timelineText && !dayScanText && transitWindow.intent === "transit"
-      ? computeTransitTaksaByAge(natalChart.input, transitWindow.sampleAt).slots.filter((x) => x.planet)
+      ? computeTaksaTwoLayers(natalChart.input, transitWindow.sampleAt)
       : null;
-  const taksaNowText = taksaSlots?.length
-    ? `[taksa_now] ทักษาจรของผู้ถามในช่วงที่ถาม (ใช้ชื่อตามนี้เท่านั้น ห้ามเรียกดาวว่าเป็นทักษาจรอื่น): ${taksaSlots
-        .map((x) => `${x.taksa} = ${x.planet}`)
-        .join(" · ")}`
-    : null;
+  const taksaSlots = taksaLayers ? transitRoleSlots(taksaLayers) : null;
+  const taksaNowText = taksaLayers ? formatTaksaTwoStepForPrompt(taksaLayers) : null;
   // The houses the question is about, by the team's topic table.
   const questionFocusText = profile.birthTimeKnown
     ? formatQuestionFocus(intentQuestion, natalChart.chart?.lagna ?? natalChart.meta.lagna)
@@ -739,6 +738,7 @@ async function runReading(
       userFactsText: formatUserFactsForPrompt(userAiMemory),
       questionFocusText,
       taksaNowText,
+      taksaLayers,
       threadSummaryText: input.threadSummary ?? null,
     },
   );

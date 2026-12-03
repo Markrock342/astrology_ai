@@ -22,6 +22,11 @@ import {
   linkTransitToNatal,
 } from "@/lib/transit-to-natal";
 import {
+  taksaLayerTag,
+  taksaLayersByPlanetName,
+  type TaksaTwoLayers,
+} from "@/lib/taksa-two-step";
+import {
   buildHouseChains,
   formatHouseChainsForPrompt,
   formatHouseLordsForPrompt,
@@ -105,7 +110,7 @@ export const READING_METHOD_RULE =
   "กฎวิธีพยากรณ์ (บังคับ ระดับเดียวกับบุคลิก): วิเคราะห์ดวงด้วยการไล่ดาวเจ้าเรือน ภพผสมภพ ระบบธาตุ ดาวคู่ มาตรฐานดาว ฤกษ์ " +
   "มุมสัมพันธ์ รูปดวงพิเศษ และทักษาปกรณ์ทั้งเดิมและจร อย่างเคร่งครัด ห้ามใช้ความรู้ทั่วไปนอกเหนือจากกฎนี้ " +
   "ข้อมูลที่คำนวณไว้ให้แล้ว ห้ามคำนวณหรือไล่ใหม่เอง: [planet_facts] มาตรฐานดาว (เกษตร อุจจ์ ประ นิจ) ทักษาเดิม ธาตุ ดาวร่วมเรือน และมุมของดาวเจ้าเรือนแต่ละดวง; " +
-  "[house_chains] ภพผสมภพของทุกภพ; ฤกษ์ใช้เฉพาะเมื่อตาราง [natal] มีคอลัมน์ฤกษ์ ถ้าไม่มีห้ามอ้างฤกษ์; ดวงจรซ้อนพื้นดวงอยู่ใน [transit_to_natal]; ทักษาจรอยู่ในบล็อก [transit] " +
+  "[house_chains] ภพผสมภพของทุกภพ; ฤกษ์ใช้เฉพาะเมื่อตาราง [natal] มีคอลัมน์ฤกษ์ ถ้าไม่มีห้ามอ้างฤกษ์; ดวงจรซ้อนพื้นดวงอยู่ใน [transit_to_natal]; ทักษากำเนิดกับทักษาจรของปีนี้คู่กันรายดาวอยู่ใน [taksa_two_step] (ถ้าไม่มีบล็อกนี้ ทักษาจรอยู่ในบล็อก [transit]) " +
   "เกณฑ์พิเศษ (เช่น องค์เกณฑ์ ปทุมเกณฑ์ พินทุบาทว์) และรูปดวงพิเศษ (เช่น มาลัยโยค ดอกพิกุล จตุสดัย) " +
   "ให้กล่าวถึงได้เฉพาะที่ตารางหรือบล็อกมาตรฐานดาวระบุไว้ หรือที่ตำราในบล็อก [knowledge] บอกเงื่อนไขไว้และตรวจกับตารางได้จริงเท่านั้น ถ้าไม่มีระบุ ห้ามอ้างว่าดวงนี้มี " +
   "ธาตุของดาวใช้ตารางนี้เท่านั้น ไฟ: อาทิตย์ เสาร์ · ดิน: จันทร์ พฤหัสบดี · ลม: อังคาร ราหู · น้ำ: พุธ ศุกร์ ห้ามตีความระบบธาตุอื่น " +
@@ -114,11 +119,13 @@ export const READING_METHOD_RULE =
   "(3) ภพผสมภพ เริ่มจากดาวเจ้าเรือนของหัวข้อนั้น ตามไปทีละทอดตาม [house_chains] จนดาวอยู่บ้านตัวเองหรือวนกลับ เล่าเป็นเรื่องเดียวที่เชื่อมกัน " +
   "(4) ดูดาวร่วมเรือนและดาวที่ทำมุมกับดาวเจ้าเรือนที่กำลังตามทุกทอด " +
   "(5) ประเมินดาวคู่และธาตุ ว่าเป็นคู่มิตร คู่ธาตุ คู่สมพล หรือคู่ศัตรู " +
-  "(6) ชี้ขาดด้วยทักษาเดิมว่าเรื่องนั้นนำความรุ่งเรืองหรือความวุ่นวาย " +
+  "(6) ชี้ขาดด้วยทักษากำเนิดว่าเรื่องนั้นนำความรุ่งเรืองหรือความวุ่นวาย (พื้นดวงเดิมใช้ทักษากำเนิดเท่านั้น ห้ามใช้ทักษาจร) " +
   "ลำดับการอ่านดวงจร เมื่อระบุช่วงเวลา วันที่ หรือปี: (1) ซ้อนดาวจรลงบนพื้นดวงเดิมเสมอ " +
   "(2) ดูว่าดาวจรแต่ละดวงเข้าภพไหนของลัคนาเดิม มีดาวเดิมดวงใดตั้งรับหรือร่วมเรือน และทำมุมกับดาวเดิมดวงใด ตาม [transit_to_natal] " +
   "(3) ตีความการกระทบด้วยมุม ดาวคู่ มาตรฐานดาวจร และธาตุ ผสมกัน " +
-  "(4) ชี้ขาดด้วยทักษาจรของปีนั้นเสมอ ว่าดาวจรหรือดาวเดิมที่ถูกกระทบติดทักษาจรเป็นอะไร เช่น ศรีจร หรือกาลกิณีจร " +
+  "(4) ทักษาแยก 2 ชั้นตาม [taksa_two_step] ห้ามปนกัน: ก่อนอื่นดูทักษากำเนิดของดาวในเรื่องนั้นว่าพื้นเดิมหนุนหรือถ่วง " +
+  "(5) แล้วชี้ขาดด้วยทักษาจรของปีอายุนั้นเสมอ (นับจากวันเกิดถึงวันเกิดปีถัดไป ไม่ใช่ปีปฏิทิน) ว่าดาวจรหรือดาวเดิมที่ถูกกระทบปีนี้เป็นทักษาจรอะไร เช่น ศรีจร หรือกาลกิณีจร " +
+  "ถ้าสองชั้นขัดกันให้ทักษาจรตัดสินผลของช่วงนั้น ห้ามเรียกทักษากำเนิดว่าจร " +
   "ถ้าถามเรื่องเฉพาะ ให้ตอบจากภพของเรื่องนั้นตาม [question_focus] และ [answer_evidence] ไม่ต้องไล่หัวข้ออื่น " +
   "รูปแบบการเขียน (ผู้อ่านคือคนทั่วไป ไม่ใช่หมอดู): ภาษาไทยเท่านั้น " +
   "ไล่ดวงครบทุกขั้นข้างบนในใจ ห้ามละเลยดาวร่วมเรือน มุม มาตรฐานดาว และทักษาตอนวิเคราะห์ (ฤกษ์เฉพาะเมื่อมีในตาราง) " +
@@ -235,6 +242,12 @@ export const TIME_BOUNDED_READING_RULE =
   "ห้ามทำตารางภาพรวมระยะยาวจากเจ้าเรือนพื้นดวงแล้วบอกว่าเป็นดวงช่วงนี้ " +
   "คำตอบเก่าในเธรดและบล็อกความรู้เป็นตำรา ไม่ใช่ดวงวันนี้";
 
+function taksaTagFor(layers: TaksaTwoLayers | null | undefined) {
+  if (!layers) return undefined;
+  const byName = taksaLayersByPlanetName(layers);
+  return (planet: string) => taksaLayerTag(byName.get(planet));
+}
+
 export const NATAL_TRANSIT_BLEND_RULE =
   "กฎผสมดวง (บังคับ): คำถามมี 2 แบบ " +
   "1) พื้นดวงเดิม — ตอบจาก [natal]/[memory] อย่างเดียว (ยกเว้นมีบล็อก [timeline] [day_scan] หรือ [day_check] ให้ตอบจากบล็อกนั้น) " +
@@ -243,7 +256,7 @@ export const NATAL_TRANSIT_BLEND_RULE =
   "คือดาวจรเดินผ่านเรือนไหนของพื้นดวง และกุม เล็ง ตรีโกณ หรือจตุโกณดาวเดิมดวงไหน " +
   "แล้วอธิบายว่าส่งผลกับผู้ถามอย่างไร ตามความหมายของเรือนนั้นและของดาวเดิมดวงนั้นในพื้นดวงของเขา " +
   "เรียงจากดาวจรที่เดินช้าก่อน (เสาร์ ราหู เกตุ พฤหัสบดี) เพราะเป็นตัวกำหนดช่วงเวลา " +
-  "แล้วชี้ขาดดีร้ายด้วยทักษาจรของปีนั้นจากบล็อก [transit] เสมอ " +
+  "แล้วชี้ขาดดีร้ายด้วยทักษาจรของปีอายุนั้นเสมอ (ดูทักษากำเนิดเป็นพื้นก่อน แล้วให้ทักษาจรเป็นตัวตัดสิน ตาม [taksa_two_step] ถ้ามี) " +
   "ห้ามตอบจากดาวจรลอย ๆ โดยไม่โยงกลับพื้นดวง และห้ามตอบจากพื้นดวงอย่างเดียวโดยไม่มีดาวจร";
 
 export const USER_CONTEXT_MEMORY_RULE =
@@ -360,6 +373,8 @@ export type BuildUserPromptOptions = {
   questionFocusText?: string | null;
   /** This period's ทักษาจร, named so the model does not invent it. */
   taksaNowText?: string | null;
+  /** The same two layers, to tag each planet in [transit_to_natal]. */
+  taksaLayers?: TaksaTwoLayers | null;
   /** Use compact natal block on follow-up turns to save input tokens. */
   compactNatal?: boolean;
   /** Prior user questions in this thread — enriches cross-category memory. */
@@ -550,6 +565,7 @@ export function buildUserPrompt(
         ? "[natal] พื้นดวงที่คำนวณแล้ว (ย่อ — ใช้ตำแหน่งดาวนี้เท่านั้น ห้ามแต่งดาว)"
         : "[natal] พื้นดวงที่คำนวณแล้ว (ใช้ตารางนี้เท่านั้น ห้ามแต่งดาว)",
       taksaAsOf,
+      omitTransitTaksa: Boolean(opts.taksaNowText),
     }),
     "",
     // The team's lords and standards, short enough to send every time.
@@ -648,6 +664,7 @@ export function buildUserPrompt(
         preferTransitSamrap: true,
         natalInput: natal.input,
         taksaAsOf,
+        omitTransitTaksa: Boolean(opts.taksaNowText),
       }),
       "",
       ...formatTransitToNatalForPrompt(
@@ -656,7 +673,10 @@ export function buildUserPrompt(
           natalPlanets: natal.planets,
           transitPlanets: transit.planets,
         })),
-        { focusHouses: profile.birthTimeKnown ? topicHousesOf(question) : [] },
+        {
+          focusHouses: profile.birthTimeKnown ? topicHousesOf(question) : [],
+          taksaTag: taksaTagFor(opts.taksaLayers),
+        },
       ),
       "",
     );

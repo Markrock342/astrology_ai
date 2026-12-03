@@ -15,6 +15,7 @@ import type { BirthProfileSnapshot } from "@/types";
 import type { ChartJson } from "@/types/chart";
 import { deriveChartMemory } from "@/server/horoscope/engine/derive-chart-memory";
 import { computeTaksaFromBirth } from "@/lib/taksa";
+import { computeTaksaTwoLayers, formatTaksaTwoStepForPrompt } from "@/lib/taksa-two-step";
 
 const profile: BirthProfileSnapshot = {
   nickname: "ทดสอบ",
@@ -130,6 +131,28 @@ describe("buildUserPrompt picked transit date", () => {
     });
     expect(prompt).toContain("อายุย่างเข้า 52");
     expect(prompt).not.toContain("อายุย่างเข้า 50");
+  });
+
+  it("carries this year's ทักษาจร once, beside the birth ทักษา (A, Dec 2026)", () => {
+    const input = { ...chart.input, day: 2, month: 1, year: 1977 };
+    const sundayBorn = { ...chart, input, chart: { lagna: "เมษ", taksa: computeTaksaFromBirth(input) } };
+    const transitChart = {
+      ...chart,
+      input: { ...chart.input, day: 31, month: 12, year: 2028, time: "07:00" },
+    } as typeof chart;
+    const layers = computeTaksaTwoLayers(input, new Date(2028, 11, 31));
+    const prompt = buildUserPrompt(profile, "ปีหน้าเป็นอย่างไร", sundayBorn as typeof chart, {
+      transitChartJson: transitChart,
+      transitWindowLabel: "31 ธ.ค. 2571",
+      readingIntent: "transit",
+      taksaNowText: formatTaksaTwoStepForPrompt(layers),
+      taksaLayers: layers,
+    });
+    expect(prompt).toContain("[taksa_two_step]");
+    expect(prompt).toContain("ทักษากำเนิด (");
+    expect(prompt).not.toContain("ทักษาปีจร (");
+    expect(prompt).not.toContain("ทักษาจร (อายุย่างเข้า");
+    expect(prompt).toMatch(/จร \(กำเนิดเป็น\S+ · ปีนี้เป็น\S+จร\)/);
   });
 
   it("says nothing about a picked day when the date came from the question alone", () => {

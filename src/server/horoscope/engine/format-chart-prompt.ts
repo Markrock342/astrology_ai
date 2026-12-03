@@ -37,6 +37,12 @@ export type FormatChartOptions = {
    * question about a picked future date quoted today's ทักษา instead.
    */
   taksaAsOf?: Date;
+  /**
+   * Leave this year's ทักษาจร out: the prompt carries it once, beside each
+   * planet's birth ทักษา, in [taksa_two_step]. Three copies in three blocks
+   * were part of what got the two layers mixed up.
+   */
+  omitTransitTaksa?: boolean;
 };
 
 const SIGN_INDEX = new Map(SIGNS.map((s, i) => [s, i]));
@@ -264,7 +270,7 @@ export function formatChartForPrompt(
       options.taksaAsOf ?? new Date(),
       true,
     );
-    lines.push(
+    if (!options.omitTransitTaksa) lines.push(
       ...formatTaksaSlots(
         "ทักษาปีจร",
         `อายุย่างเข้า ${yearTransit.yangKao}${
@@ -274,7 +280,7 @@ export function formatChartForPrompt(
       ),
     );
   }
-  if (options.preferTransitSamrap) {
+  if (options.preferTransitSamrap && !options.omitTransitTaksa) {
     if (options.natalInput) {
       const asOf =
         options.taksaAsOf ??
