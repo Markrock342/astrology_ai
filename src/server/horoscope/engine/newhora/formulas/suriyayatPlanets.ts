@@ -25,10 +25,15 @@ const ELEMENTS: Record<PlanetKey, { M0: number; n: number; L0: number }> = {
   uranus: { M0: 142.5905, n: 0.011725806, L0: 313.2322 },
 }
 
+// Mars is NOT corrected. myhora's Mars is the modern (Lahiri) one, not
+// meemodel's Suriyayat: 9 Dec 2026 10:09 myhora had สิงห์ 10°38′, Lahiri
+// 10°33′, this fit 15°40′ (A, Dec 2026 — the navamsa came out a box late).
+// Against the whole 100-year table (1941–2040, sign at each day's end) Lahiri
+// Mars is right ≈97% of days, the fit ≈94%; for Mercury … Saturn the fit
+// stays far ahead (≈99% vs 72–95%). The mars coefficients are kept, unused.
 const BY_THAI_NAME: Record<string, PlanetKey> = {
   พุธ: 'mercury',
   ศุกร์: 'venus',
-  อังคาร: 'mars',
   พฤหัสบดี: 'jupiter',
   เสาร์: 'saturn',
   มฤตยู: 'uranus',

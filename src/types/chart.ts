@@ -97,5 +97,7 @@ export const CHART_EVIDENCE_VERSION = 5;
  * CHART_EVIDENCE_VERSION would rebuild those too, and with myhora unreachable
  * they would fall back to the local engine. v6 (2026-11-25) keeps the lagna
  * and rebuilds for the Thai Rahu (siderealPlanets.ts), which moved 25–47′.
+ * v7 (2026-12-03) rebuilds for Mars: back on the Lahiri position, which is
+ * myhora's (suriyayatPlanets.ts) — the fitted one was up to ~7° off.
  */
-export const FORMULA_LAGNA_METHOD = "antonathi-saman-v6";
+export const FORMULA_LAGNA_METHOD = "antonathi-saman-v7";

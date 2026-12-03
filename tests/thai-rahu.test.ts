@@ -35,12 +35,16 @@ describe("มาตรฐานที่ดาวได้พร้อมกั�
   });
 });
 
-describe("อังคาร follows its position, not the 100-year table", () => {
-  // Days the table still had Mars in the previous sign; meemodel (myhora's planets) did not.
+describe("อังคาร is myhora's (Lahiri), not meemodel's Suriyayat", () => {
+  // These days were once pinned to meemodel, whose Mars runs ahead of the
+  // 100-year table here. myhora does not: on 9 Dec 2026 it had Mars at สิงห์
+  // 10°38′ where meemodel's Suriyayat has 14°58′ (A, Dec 2026), and over the
+  // whole table Lahiri Mars matches ≈97% of days vs ≈94% for the fit. So the
+  // table's sign is the right one on these days.
   it.each([
-    [2033, 10, 2, "08:17", "มกร"],
-    [2016, 12, 6, "13:19", "กุมภ์"],
-    [1962, 12, 2, "13:12", "สิงห์"],
+    [2033, 10, 2, "08:17", "ธนู"],
+    [2016, 12, 6, "13:19", "มกร"],
+    [1962, 12, 2, "13:12", "กรกฎ"],
   ] as const)("%i-%i-%i %s → %s", (year, month, day, time, sign) => {
     const chart = computeNatalChartFormula({ day, month, year, time, country: "ไทย", province: "กรุงเทพมหานคร", district: "ป้อมปราบศัตรูพ่าย" });
     const mars = chart.planets.find((p) => p.planet === "อังคาร");
