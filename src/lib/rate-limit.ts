@@ -57,6 +57,77 @@ function upstashConfigured(): boolean {
   );
 }
 
+/**
+ * `RATE_LIMIT_BACKEND=memory` keeps the limiter in memory even when the
+ * UPSTASH_* vars are set. It lets a new Redis be wired in and checked
+ * (pingRateLimitRedis, /api/ops/redis-ping) before login depends on it:
+ * production fails CLOSED on any Redis error, so a wrong host takes auth down.
+ */
+function upstashActive(): boolean {
+  return upstashConfigured() && process.env.RATE_LIMIT_BACKEND?.trim() !== "memory";
+}
+
+export type RedisPing = {
+  configured: boolean;
+  active: boolean;
+  connected: boolean;
+  latencyMs: number | null;
+  /** Host only, never the token. */
+  host: string | null;
+  /** A short reason (error code or HTTP status), never a message with secrets. */
+  error: string | null;
+  checkedAt: string;
+};
+
+const PING_TIMEOUT_MS = 2_500;
+
+/** Sends PING to the configured Upstash-compatible REST endpoint. */
+export async function pingRateLimitRedis(): Promise<RedisPing> {
+  const base = {
+    configured: upstashConfigured(),
+    active: upstashActive(),
+    connected: false,
+    latencyMs: null,
+    host: null as string | null,
+    error: null as string | null,
+    checkedAt: new Date().toISOString(),
+  };
+  if (!base.configured) return { ...base, error: "not-configured" };
+  const url = process.env.UPSTASH_REDIS_REST_URL!.trim();
+  try {
+    base.host = new URL(url).host;
+  } catch {
+    return { ...base, error: "bad-url" };
+  }
+  const started = Date.now();
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.UPSTASH_REDIS_REST_TOKEN!.trim()}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(["PING"]),
+      signal: AbortSignal.timeout(PING_TIMEOUT_MS),
+      cache: "no-store",
+    });
+    const latencyMs = Date.now() - started;
+    if (!res.ok) return { ...base, latencyMs, error: `http-${res.status}` };
+    const body = (await res.json().catch(() => null)) as { result?: unknown } | null;
+    if (body?.result !== "PONG") return { ...base, latencyMs, error: "unexpected-reply" };
+    return { ...base, connected: true, latencyMs };
+  } catch (err) {
+    return { ...base, error: pingErrorCode(err) };
+  }
+}
+
+function pingErrorCode(err: unknown): string {
+  const e = err as { name?: string; code?: string; cause?: { code?: string; name?: string } };
+  if (e?.name === "TimeoutError" || e?.cause?.name === "TimeoutError") return "timeout";
+  const code = e?.cause?.code ?? e?.code;
+  return typeof code === "string" && /^[A-Z_]{3,32}$/.test(code) ? code : "fetch-failed";
+}
+
 function getRedis(): Redis {
   if (redisClient === undefined) {
     redisClient = upstashConfigured() ? Redis.fromEnv() : null;
@@ -103,7 +174,7 @@ export function memoryRateLimit(key: string, limit: number, windowMs: number): v
 
 /** Which backend is active for observability / docs. */
 export function getRateLimitBackend(): "upstash" | "memory" {
-  return upstashConfigured() ? "upstash" : "memory";
+  return upstashActive() ? "upstash" : "memory";
 }
 
 export type RateLimitOptions = {
@@ -128,7 +199,7 @@ export async function rateLimit(
   windowMs: number,
   options?: RateLimitOptions,
 ): Promise<void> {
-  if (!upstashConfigured()) {
+  if (!upstashActive()) {
     if (process.env.NODE_ENV === "production") {
       // Hard fail-closed is now OPT-IN via AUTH_RATELIMIT_STRICT. It used to
       // throw whenever `requireDistributed` was set and Upstash was absent —

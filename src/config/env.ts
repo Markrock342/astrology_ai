@@ -49,8 +49,14 @@ const serverEnvSchema = z.object({
 
   // Upstash Redis (M4 B3 distributed rate-limit). Optional — without these,
   // rate-limit.ts falls back to in-memory per process.
-  UPSTASH_REDIS_REST_URL: z.string().url().optional(),
+  // Blank means unset: a blank URL used to fail .url() and stop the app booting.
+  UPSTASH_REDIS_REST_URL: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+    z.string().url().optional(),
+  ),
   UPSTASH_REDIS_REST_TOKEN: z.string().optional(),
+  // "memory" keeps the limiter off Redis while UPSTASH_* is being verified.
+  RATE_LIMIT_BACKEND: z.enum(["upstash", "memory"]).optional(),
   // Set "true" to make auth REFUSE requests when Upstash is absent (hard
   // fail-closed). Default (unset) falls back to in-memory so auth stays up.
   AUTH_RATELIMIT_STRICT: z.string().optional(),

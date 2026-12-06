@@ -52,6 +52,7 @@ type OpsHealth = {
   nodeEnv: string;
   rateLimitBackend: "upstash" | "memory";
   upstashConfigured: boolean;
+  redis?: { active: boolean; connected: boolean; latencyMs: number | null; host: string | null; error: string | null } | null;
   blobConfigured: boolean;
   slipStorage?: "blob" | "database";
   emailConfigured: boolean;
@@ -330,8 +331,20 @@ export function DashboardOverview({ initialStats }: { initialStats?: DashboardSt
                     icon={Timer}
                     label="กันยิงถี่"
                     state={ops.rateLimitBackend === "upstash" ? "ok" : "warn"}
-                    note={ops.rateLimitBackend === "upstash" ? "Upstash" : "ในเครื่อง — ใช้ได้กับเซิร์ฟเวอร์เดียว"}
+                    note={ops.rateLimitBackend === "upstash" ? "Redis" : "ในเครื่อง — ใช้ได้กับเซิร์ฟเวอร์เดียว"}
                   />
+                  {ops.redis ? (
+                    <OpsRow
+                      icon={Database}
+                      label="Redis กันยิงถี่"
+                      state={ops.redis.connected ? "ok" : "bad"}
+                      note={
+                        ops.redis.connected
+                          ? `${ops.redis.latencyMs ?? "—"} ms${ops.redis.active ? "" : " · ยังไม่เปิดใช้"}`
+                          : `ต่อไม่ได้ (${ops.redis.error ?? "?"})${ops.redis.active ? " — login เสี่ยงล่ม" : ""}`
+                      }
+                    />
+                  ) : null}
                   <OpsRow icon={Clock} label="งานตั้งเวลา" state={ops.cronSecretSet ? "ok" : "bad"} note={ops.cronSecretSet ? "พร้อม" : "ยังไม่ตั้ง"} />
                   <OpsRow
                     icon={KeyRound}
