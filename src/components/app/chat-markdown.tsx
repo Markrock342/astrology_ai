@@ -141,8 +141,12 @@ const components: Components = {
     );
   },
   table: ({ children }) => (
-    <div className="my-5 overflow-x-auto rounded-xl border border-[var(--border)] first:mt-0 last:mb-0">
-      <table className="min-w-full border-collapse text-left text-sm">{children}</table>
+    // A fixed radius: the app shell's .shape-capsule turns rounded-xl into a
+    // pill, which cut the table into an oval on phones (A, Dec 2026). The
+    // table is as wide as its content and scrolls sideways inside the box,
+    // instead of squeezing Thai words one syllable per line.
+    <div className="my-5 overflow-x-auto rounded-[14px] border border-[var(--border)] first:mt-0 last:mb-0">
+      <table className="w-max min-w-full border-collapse text-left text-sm">{children}</table>
     </div>
   ),
   thead: ({ children }) => (
@@ -157,7 +161,8 @@ const components: Components = {
   ),
   td: ({ children }) => (
     <td className="px-3.5 py-2.5 align-top text-[15px] leading-7 text-[var(--foreground)]">
-      {children}
+      {/* Short cells stay on one line; long ones wrap at a readable width. */}
+      <div className="min-w-[4.5rem] max-w-[17rem]">{children}</div>
     </td>
   ),
 };
