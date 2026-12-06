@@ -2,6 +2,7 @@
 
 import { History, MessagesSquare, Package, Trash2, TrendingUp } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { adminDay } from "@/lib/admin-dates";
 import { subscriptionExpiryPayload } from "@/lib/pro-expiry";
@@ -217,6 +218,7 @@ export function UserDetailManager({
 }) {
   const canManageRoles = actorRole === "ADMIN" || actorRole === "SUPER_ADMIN";
   const isSuperAdmin = actorRole === "SUPER_ADMIN";
+  const router = useRouter();
   const [user, setUser] = useState<UserDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -320,7 +322,9 @@ export function UserDetailManager({
     setBusy(true);
     try {
       await adminFetch(`/api/admin/users/${userId}`, { method: "DELETE" });
-      window.location.href = "/admin/users";
+      // The list fetches on mount; refresh drops any cached render of it.
+      router.push("/admin/users");
+      router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "ลบบัญชีไม่สำเร็จ");
       setBusy(false);

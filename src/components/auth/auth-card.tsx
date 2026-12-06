@@ -81,6 +81,9 @@ export function AuthCard({
         setError(json.error?.message ?? "เข้าสู่ระบบไม่สำเร็จ");
         return;
       }
+      // A full load on purpose: the new session cookie has to reach every
+      // server component, and nothing from the signed-out shell may linger.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.href = "/continue";
     } catch {
       setError("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้");
@@ -142,6 +145,8 @@ export function AuthCard({
       }
 
       if (json.data?.signedIn) {
+        // Full load on purpose, as after login above.
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
         window.location.href = "/continue";
         return;
       }

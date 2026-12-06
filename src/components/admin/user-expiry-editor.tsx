@@ -39,7 +39,10 @@ export function UserExpiryEditor({userId,onSaved}:{userId:string;onSaved:()=>Pro
  useEffect(()=>{
  // eslint-disable-next-line react-hooks/set-state-in-effect
  void load();
- return ()=>{loadSequence.current++};
+ // A sequence counter, not a DOM node: bumping it on cleanup voids the
+ // in-flight load. Same ref object either way.
+ const sequence=loadSequence;
+ return ()=>{sequence.current++};
  },[load]);
  async function save(){if(!state)return;setBusy(true);setSaved(false);try{await adminFetch(`/api/admin/users/${userId}/expiry`,{method:"PATCH",body:JSON.stringify({expiresAt:subscriptionExpiryPayload(mode,day),reason:reason.trim(),revision:state.revision})});setConfirm(false);setReason("");const loaded=await load();await onSaved();if(loaded)setSaved(true);}catch(e){setConfirm(false);setError(e instanceof Error?e.message:"บันทึกไม่สำเร็จ")}finally{setBusy(false)}}
  return <Card>
