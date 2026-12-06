@@ -7,40 +7,72 @@ import { suriyayatPlanetLongitude } from "@/server/horoscope/engine/newhora/form
 import { normalizeSignName } from "@/lib/chart-theme";
 
 /**
- * มฤตยู against the 100-year Suriyayat table (1941–2040, the sign at each day's
- * end, 24:00 UTC+06:42). Audited Dec 2026 after Mars turned out wrong: Uranus
- * matches 36,510 of 36,524 days, and every miss sits within 3′ of a sign
- * boundary — rounding, not a bias (shifting ±0.01–0.05° only does worse).
+ * Planets against the 100-year Suriyayat table (1941–2040, the sign at each
+ * day's end, 24:00 UTC+06:42). Audited Dec 2026 after Mars turned out wrong:
+ * มฤตยู 99.96% (14 misses, all within 3′ of a boundary; shifting ±0.01–0.05°
+ * only does worse), พุธ 99.07% (worst 59′), ศุกร์ 98.81% (worst 2°18′).
  */
 const DIR = "src/server/horoscope/engine/newhora/data/suryayat100/years";
 const bare = (s: string) => normalizeSignName(s).replace(/์/g, "");
 
-describe("มฤตยู vs ปฏิทินร้อยปี", () => {
-  it("matches ≥ 99.9% of days, and only misses at a sign boundary", () => {
-    let n = 0;
-    const misses: Array<{ day: string; offBoundary: number }> = [];
-    for (const f of fs.readdirSync(DIR).filter((x) => /^\d+\.json$/.test(x))) {
-      const ce = Number(f.replace(".json", "")) - 543;
-      const days = JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8")).days as Record<string, { planets: Record<string, string> }>;
-      for (const [k, day] of Object.entries(days)) {
-        // Day rows only; "05-21T18:31" keys mark an ingress inside the day.
-        if (!/^\d\d-\d\d$/.test(k)) continue;
-        const want = day.planets["มฤตยู"];
+type Audit = { n: number; misses: Array<{ day: string; offBoundary: number }> };
+
+/** One pass over the table for every planet asked for. */
+function audit(planets: string[]): Record<string, Audit> {
+  const out = Object.fromEntries(planets.map((p) => [p, { n: 0, misses: [] } as Audit]));
+  for (const f of fs.readdirSync(DIR).filter((x) => /^\d+\.json$/.test(x))) {
+    const ce = Number(f.replace(".json", "")) - 543;
+    const days = JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8")).days as Record<string, { planets: Record<string, string> }>;
+    for (const [k, day] of Object.entries(days)) {
+      // Day rows only; one stray "05-21T18:31" key carries a time.
+      if (!/^\d\d-\d\d$/.test(k)) continue;
+      const [m, d] = k.split("-").map(Number);
+      const when = new Date(Date.UTC(ce, m! - 1, d!, 24, 0) - (6 * 60 + 42) * 60_000);
+      const t = MakeTime(when);
+      const pl = computeSiderealPlanets(t);
+      const sun = pl.get("อาทิตย์")!.siderealLongitude;
+      for (const p of planets) {
+        const want = day.planets[p];
         if (!want) continue;
-        const [m, d] = k.split("-").map(Number);
-        const when = new Date(Date.UTC(ce, m! - 1, d!, 24, 0) - (6 * 60 + 42) * 60_000);
-        const t = MakeTime(when);
-        const pl = computeSiderealPlanets(t);
-        const lon = suriyayatPlanetLongitude("มฤตยู", pl.get("มฤตยู")!.siderealLongitude, pl.get("อาทิตย์")!.siderealLongitude, t.ut);
-        n++;
+        const lon = suriyayatPlanetLongitude(p, pl.get(p)!.siderealLongitude, sun, t.ut);
+        out[p]!.n++;
         if (bare(signFromSiderealLongitude(lon).sign) !== bare(want)) {
           const inSign = lon % 30;
-          misses.push({ day: `${f} ${k}`, offBoundary: Math.min(inSign, 30 - inSign) });
+          out[p]!.misses.push({ day: `${f} ${k}`, offBoundary: Math.min(inSign, 30 - inSign) });
         }
       }
     }
-    expect(n).toBeGreaterThan(36_000);
-    expect(misses.length / n).toBeLessThan(0.001);
-    for (const miss of misses) expect(miss.offBoundary * 60, miss.day).toBeLessThan(5);
-  }, 60_000);
+  }
+  return out;
+}
+
+const result = audit(["มฤตยู", "พุธ", "ศุกร์"]);
+if (process.env.AUDIT_PRINT) {
+  for (const [p, a] of Object.entries(result)) {
+    const worst = Math.max(0, ...a.misses.map((x) => x.offBoundary * 60));
+    console.log("AUDIT", p, a.n, a.misses.length, ((1 - a.misses.length / a.n) * 100).toFixed(3), "worst′", worst.toFixed(1));
+  }
+}
+
+/**
+ * Floors and worst misses as measured in Dec 2026. Mercury and Venus miss on
+ * ingress days, both directions, evenly over every decade, worst around their
+ * stations where they hover by a boundary for days — no bias a shift fixes,
+ * and plain Lahiri does far worse (พุธ 73%, ศุกร์ 90%), unlike Mars.
+ */
+const BOUNDS: Record<string, { minMatch: number; worstArcmin: number }> = {
+  มฤตยู: { minMatch: 0.999, worstArcmin: 5 },
+  พุธ: { minMatch: 0.988, worstArcmin: 75 },
+  ศุกร์: { minMatch: 0.985, worstArcmin: 160 },
+};
+
+describe("ดาวเทียบปฏิทินร้อยปี", () => {
+  for (const [planet, bound] of Object.entries(BOUNDS)) {
+    it(`${planet}: ≥ ${(bound.minMatch * 100).toFixed(1)}% of days, misses only near a boundary`, () => {
+      const a = result[planet]!;
+      expect(a.n).toBeGreaterThan(36_000);
+      expect(1 - a.misses.length / a.n).toBeGreaterThanOrEqual(bound.minMatch);
+      for (const miss of a.misses) expect(miss.offBoundary * 60, miss.day).toBeLessThan(bound.worstArcmin);
+    });
+  }
 });
