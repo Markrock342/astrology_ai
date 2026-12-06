@@ -204,6 +204,14 @@ export const DAY_CHECK_RULE =
  * had never been given anyone's chart but the user's; asked about a partner,
  * it could only invent one.
  */
+export const NUMEROLOGY_RULE =
+  "กฎเลขศาสตร์และชื่อ (บังคับ): คำถามนี้มีเบอร์ ทะเบียน เลขที่ หรือชื่อ-นามสกุล และระบบคำนวณไว้แล้วในบล็อก [numerology] " +
+  "บอกผลรวม คู่เลข อักษรกาลกิณี และทักษาของตัวอักษรตรงตามบล็อก ห้ามบวกเลขหรือจัดกลุ่มอักษรเอง " +
+  "เปิดด้วยคำตัดสินชัด ๆ (เช่น เบอร์นี้ดีปานกลาง มีคู่ที่ต้องระวัง 2 คู่) แล้วอธิบายผลรวม คู่ที่เด่นที่สุด และกาลกิณีถ้ามี " +
+  "บอกสั้น ๆ ว่าเป็นศาสตร์ตัวเลข/ชื่อตามตำราไทย ไม่ใช่ตำแหน่งดาวในดวง และตำราแต่ละสำนักให้ค่าต่างกันได้ " +
+  "ถ้าเกี่ยวข้อง ให้โยงกับพื้นดวงได้หนึ่งจุด (เช่น ดาวของเลขผลรวมเป็นดาวอะไรในทักษาของผู้ถาม) " +
+  "ถ้าผู้ใช้ขอชื่อหรือเบอร์ใหม่ ให้แนะนำเกณฑ์ (เลี่ยงอักษร/เลขกาลกิณี เลือกคู่ที่เป็นมงคล) ห้ามแต่งผลรวมของชื่อที่ระบบไม่ได้คำนวณ";
+
 export const COMPANION_RULE =
   "กฎดวงคู่ (บังคับ): คำถามนี้ให้ดูดวงผู้ถามคู่กับคนอื่น และมีดวงของอีกฝ่ายในบล็อก [companion_N] " +
   "กับข้อเท็จจริงระหว่างสองดวงใน [synastry_N] ที่คำนวณแล้ว ใช้ข้อมูลจากสองบล็อกนี้กับพื้นดวงผู้ถามเท่านั้น " +
@@ -340,6 +348,8 @@ export function buildSystemPrompt(parts: PromptParts): string {
 export type BuildUserPromptOptions = {
   /** Other people's charts and the cross-chart facts ([companion_N], [synastry_N]). */
   companionText?: string | null;
+  /** เลขศาสตร์/ทักษาปกรณ์ worked out for numbers and names in the question. */
+  numerologyText?: string | null;
   /** A computed life timeline ([timeline] block) for "when will…" questions. */
   timelineText?: string | null;
   dayScanText?: string | null;
@@ -724,6 +734,7 @@ export function buildUserPrompt(
   if (opts.timelineText) lines.push(opts.timelineText, "");
   if (opts.dayScanText) lines.push(opts.dayScanText, "");
   if (opts.companionText) lines.push(opts.companionText, "");
+  if (opts.numerologyText) lines.push(opts.numerologyText, "");
 
   lines.push(
     "ข้อมูลผู้ถาม:",

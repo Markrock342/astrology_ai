@@ -36,6 +36,7 @@ import {
   FOLLOW_UP_RULE,
   UNKNOWN_TIME_RULE,
   COMPANION_RULE,
+  NUMEROLOGY_RULE,
 } from "@/server/ai/prompt-builder";
 import type { PriorThreadMessage } from "@/server/ai/prompt-builder";
 import { logUsage } from "@/server/ai/usage-logger";
@@ -61,6 +62,7 @@ import {
 import { buildLifeTimelinePrompt } from "@/server/horoscope/life-timeline-service";
 import { buildDayScanPrompt } from "@/server/horoscope/day-scan-service";
 import { buildCompanionsPrompt } from "@/server/horoscope/companion-service";
+import { buildNumerologyPrompt } from "@/lib/numerology";
 import type { Companion } from "@/lib/companions";
 import { getOrComputeDailyTransit } from "@/server/horoscope/daily-transit-service";
 import { resolvePromptParts } from "@/server/horoscope/prompt-resolver";
@@ -581,6 +583,9 @@ async function runReading(
     ? await buildCompanionsPrompt(natalChart, input.companions)
     : null;
 
+  // Phone/plate numbers and names: summed and grouped here, never by the model.
+  const numerologyText = buildNumerologyPrompt(question, chartMemory.taksa, chartMemory.taksaBirthDay);
+
   // "Which day is good for …?" gets every day of the period walked; it takes
   // precedence over the life timeline, which also matches ช่วงไหน/เมื่อไหร่.
   const { dayPick, checkDay } = readingPlan;
@@ -676,6 +681,9 @@ async function runReading(
   if (continuing) {
     systemPrompt = `${systemPrompt}\n\n${CONTINUE_RULE}`;
   }
+  if (numerologyText) {
+    systemPrompt = `${systemPrompt}\n\n${NUMEROLOGY_RULE}`;
+  }
   if (isChatSummaryRequest(question)) {
     systemPrompt = `${systemPrompt}\n\n${CHAT_SUMMARY_RULE}`;
   }
@@ -738,6 +746,7 @@ async function runReading(
       timelineText,
       dayScanText,
       companionText,
+      numerologyText,
       intakeText: intakeAnswers ? formatIntakeForPrompt(intakeAnswers) : null,
       userContextText: formatUserAiMemoryForPrompt(userAiMemory),
       userFactsText: formatUserFactsForPrompt(userAiMemory),

@@ -543,6 +543,19 @@ describe("createReading (M3 B2)", () => {
     expect(first).not.toContain("กฎคุยต่อเนื่อง");
   });
 
+  it("hands a phone number to the model already summed, with its rule", async () => {
+    await createReading({
+      userId: "user-1",
+      categorySlug: "career",
+      question: "เบอร์ 0891234567 ดีไหมครับ",
+      idempotencyKey: "key-number",
+    });
+    const call = mocks.generateWithFallback.mock.calls[0]?.[1] as { systemPrompt: string; userPrompt: string };
+    expect(call.userPrompt).toContain("[numerology]");
+    expect(call.userPrompt).toContain("เลข 0891234567: ผลรวม 45");
+    expect(call.systemPrompt).toContain("กฎเลขศาสตร์และชื่อ");
+  });
+
   // 9 Oct 2026: packs are sold in questions — one answer is one question
   // (15,000 units) whatever the call cost.
   it("deducts one question on a successful AI response", async () => {

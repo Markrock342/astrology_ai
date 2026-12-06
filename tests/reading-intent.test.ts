@@ -144,3 +144,19 @@ describe("calendar weeks", () => {
     expect(bangkokDateKey(thisWeek.end)).toBe("2026-10-11");
   });
 });
+
+describe("a slow planet on the lagna is read as now", () => {
+  it("routes เสาร์เล็งลัคนา and friends to the transit chart", () => {
+    for (const q of [
+      "ดาวเสาร์เล็งลัคนามีวิธีแก้เคล็ดไหม",
+      "ราหูทับลัคนาต้องทำยังไง",
+      "เสาร์จรกุมลัคนาหนักไหม",
+      "พฤหัสเข้าเรือนการเงินแล้วดีไหม",
+      "ปีชงต้องไหว้อะไร",
+    ]) expect(detectReadingIntent(q), q).toBe("transit");
+  });
+  it("keeps the birth-chart planet natal", () => {
+    expect(detectReadingIntent("เสาร์เดิมเล็งลัคนาหมายถึงอะไร")).toBe("natal");
+    expect(detectReadingIntent("นิสัยของผมเป็นแบบไหน")).toBe("natal");
+  });
+});

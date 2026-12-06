@@ -449,8 +449,18 @@ const NAMED_TIME = /สิ้นเดือน|ทั้งเดือน|ต�
 /** "แฟนจะกลับมาไหม": whether something will happen is a question about time. */
 const WILL_IT = /จะ.{1,30}(?:ไหม|มั้ย|หรือเปล่า|รึเปล่า|หรือไม่)\s*(?:ครับ|คะ|ค่ะ|คับ|จ้า|นะ)?\s*[?？]?\s*$/;
 
+/**
+ * "ดาวเสาร์เล็งลัคนามีวิธีแก้เคล็ดไหม" names no period, but in everyday Thai a
+ * slow planet that เล็ง/ทับ/กุม/เข้า the ลัคนา is the moving planet now — it
+ * was read from the birth chart and told the user "พื้นดวงไม่มีเสาร์เล็งลัคนา"
+ * while transit Saturn stood opposite it (Dec 2026). "เสาร์เดิม" stays natal.
+ */
+const SLOW_TRANSIT_EVENT =
+  /(?:เสาร์|ราหู|พฤหัส(?:บดี)?|เกตุ|มฤตยู)(?!เดิม)(?:\s*จร)?\s*(?:เล็ง|ทับ|กุม|เข้า|แทรก|ถอย|ย้าย|โคจร)|ปีชง|เสาร์ห้า|ดวงตก|สะเดาะเคราะห์/;
+
 export function detectReadingIntent(question: string): ReadingIntent {
   const q = question.trim();
+  if (SLOW_TRANSIT_EVENT.test(q)) return "transit";
   if (NATURE_ASK.test(q) && !NAMED_TIME.test(q)) return "natal";
   if (TRANSIT_HINT.test(q) || WILL_IT.test(q)) return "transit";
   // Every wording the future-date modal recognises (มะรืน, สองวันข้างหน้า,
