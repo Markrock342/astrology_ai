@@ -33,6 +33,7 @@ import {
   DAY_SCAN_RULE,
   DAY_CHECK_RULE,
   CONTINUE_RULE,
+  FOLLOW_UP_RULE,
   UNKNOWN_TIME_RULE,
   COMPANION_RULE,
 } from "@/server/ai/prompt-builder";
@@ -703,6 +704,10 @@ async function runReading(
     systemPrompt = `${systemPrompt}\n\n${CATEGORY_INTRO_SYSTEM_HINT}`;
   } else if (!continuing) {
     systemPrompt = `${systemPrompt}\n\n${ANSWER_CONTRACT}`;
+    // A chat already under way: build on what was said (FOLLOW_UP_RULE).
+    if ((priorMessages ?? []).some((m) => m.role === "ASSISTANT") && !isChatSummaryRequest(question)) {
+      systemPrompt = `${systemPrompt}\n\n${FOLLOW_UP_RULE}`;
+    }
   }
   const intakeAnswers = parseIntakeAnswers(intakeRow?.answers);
   if (!timelineText && !dayScanText && transitWindow.intent === "transit") {

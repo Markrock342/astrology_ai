@@ -515,6 +515,34 @@ describe("createReading (M3 B2)", () => {
     expect(aiCall.systemPrompt).not.toContain("โหมดละเอียด");
   });
 
+  // Dec 2026, users: mid-chat the AI "ไม่ต่อจากบริบทเดิม คิดใหม่ บอกใหม่หมด".
+  it("tells a follow-up to build on the previous answer, not start a new reading", async () => {
+    await createReading({
+      userId: "user-1",
+      categorySlug: "career",
+      question: "ทำไมถึงเป็นแบบนั้นครับ",
+      idempotencyKey: "key-follow",
+      priorMessages: [
+        { role: "USER", content: "ปีนี้งานเป็นยังไงบ้าง" },
+        { role: "ASSISTANT", content: "งานปีนี้มีเกณฑ์เปลี่ยนแปลงช่วงกลางปี" },
+      ],
+    });
+    const followUp = (mocks.generateWithFallback.mock.calls[0]?.[1] as { systemPrompt: string }).systemPrompt;
+    expect(followUp).toContain("กฎคุยต่อเนื่อง");
+    // After the answer contract, which overrides format rules above it.
+    expect(followUp.indexOf("กฎคุยต่อเนื่อง")).toBeGreaterThan(followUp.indexOf("สัญญาคำตอบ"));
+
+    mocks.generateWithFallback.mockClear();
+    await createReading({
+      userId: "user-1",
+      categorySlug: "career",
+      question: "ปีนี้งานเป็นยังไงบ้าง",
+      idempotencyKey: "key-first",
+    });
+    const first = (mocks.generateWithFallback.mock.calls[0]?.[1] as { systemPrompt: string }).systemPrompt;
+    expect(first).not.toContain("กฎคุยต่อเนื่อง");
+  });
+
   // 9 Oct 2026: packs are sold in questions — one answer is one question
   // (15,000 units) whatever the call cost.
   it("deducts one question on a successful AI response", async () => {
