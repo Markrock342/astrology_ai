@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
-# Blocks push to main (or any branch) if local CI check fails.
+# Blocks push if local CI (typecheck · lint · unit) or the chat E2E fails.
 # Enable once: git config core.hooksPath .githooks
+# Skip the E2E once: SKIP_E2E=1 git push    Skip everything: git push --no-verify
 set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+# git hands the pushed refs on stdin; keep them before anything else reads it.
+PRE_PUSH_REFS="$(cat)"
+export PRE_PUSH_REFS
 echo "[pre-push] running local CI (typecheck · lint · unit)…"
-node "$ROOT/scripts/ci-local.mjs"
+node scripts/ci-local.mjs < /dev/null
+echo "[pre-push] running chat E2E…"
+node scripts/pre-push-e2e.mjs < /dev/null
