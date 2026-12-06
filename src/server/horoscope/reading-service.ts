@@ -117,6 +117,7 @@ import { buildHouseChains } from "@/lib/house-chains";
 import { repairScriptGlitches } from "@/server/ai/script-repair";
 import { planReading } from "@/lib/reading-plan";
 import { findWrongTaksaClaims } from "@/lib/answer-facts";
+import { dropRepeatedProLine, findDeniedAspects, fixPlanetTable } from "@/lib/answer-table";
 import { rewriteWrongClaims } from "@/server/ai/fact-repair";
 import { leadWithDay } from "@/lib/day-scan";
 import { isCompatibilityQuestion, matchAskedPeriod, tidyAnswer } from "@/lib/answer-tidy";
@@ -976,16 +977,20 @@ async function runReading(
       planets: natalChart.planets,
       taksa: natalChart.chart?.taksa,
     });
+    const natalLagna = natalChart.chart?.lagna ?? natalChart.meta.lagna;
     const checkFacts = (text: string) => ({
       lords: findWrongLordClaims(text, chains),
       taksa: taksaSlots ? findWrongTaksaClaims(text, taksaSlots) : [],
+      // "จันทร์ไม่ได้เล็งราหู" while the birth chart has them opposite.
+      denied: findDeniedAspects(text, natalChart.planets, natalLagna),
     });
     let facts = checkFacts(cleanText);
-    if (facts.lords.length || facts.taksa.length) {
+    if (facts.lords.length || facts.taksa.length || facts.denied.length) {
       console.warn(
         `[answer-facts] ${[
           ...facts.lords.map((i) => `${i.claimed}≠เจ้าเรือน${i.houseName}(${i.actual})`),
           ...facts.taksa.map((i) => `${i.planet}≠${i.claimed}(${i.actual})`),
+          ...facts.denied.map((i) => `denied:${i.excerpt}`),
         ].join(", ")}`,
       );
       cleanText = await rewriteWrongClaims(
@@ -993,11 +998,26 @@ async function runReading(
         [
           ...facts.lords.map((i) => ({ excerpt: i.excerpt, truth: `เจ้าเรือน${i.houseName}คือ${i.actual} (ไม่ใช่${i.claimed})` })),
           ...facts.taksa.map((i) => ({ excerpt: i.excerpt, truth: `ในช่วงนี้${i.planet}เป็น${i.actual} (ไม่ใช่${i.claimed})` })),
+          ...facts.denied,
         ],
         userId,
       );
       facts = checkFacts(cleanText);
     }
+    // The table's sign, house, standards and ทักษา come from the chart.
+    const table = fixPlanetTable(cleanText, {
+      lagna: natalLagna,
+      natal: {
+        rows: natalChart.planets,
+        taksa: (natalChart.chart?.taksa ?? []).filter((t) => t.planet).map((t) => ({ planet: t.planet, taksa: t.taksa })),
+      },
+      transit: transitChart ? { rows: transitChart.planets, taksa: taksaSlots ?? [] } : null,
+    });
+    if (table.changed.length) console.warn(`[answer-table] ${table.changed.join(", ")}`);
+    cleanText = dropRepeatedProLine(
+      table.text,
+      (priorMessages ?? []).filter((m) => m.role === "ASSISTANT").map((m) => m.content),
+    );
     const factIssues = facts.lords;
     cleanText = matchAskedPeriod(cleanText, question);
     // A question about one named day is answered with that day in front.
