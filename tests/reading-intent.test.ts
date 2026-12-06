@@ -157,6 +157,15 @@ describe("a slow planet on the lagna is read as now", () => {
   });
   it("keeps the birth-chart planet natal", () => {
     expect(detectReadingIntent("เสาร์เดิมเล็งลัคนาหมายถึงอะไร")).toBe("natal");
+    expect(detectReadingIntent("แล้วเกตุ เล็งลัคนาคืออะไร")).toBe("natal");
     expect(detectReadingIntent("นิสัยของผมเป็นแบบไหน")).toBe("natal");
+  });
+});
+
+describe("being told it agrees with everything is a correction", () => {
+  it("flags the challenge", async () => {
+    const { isCorrectionMessage } = await import("@/lib/reading-intent");
+    expect(isCorrectionMessage("มีอะไรเป็นความจริงบ้างเนี่ย บอกอะไรคุณไปก็ เห็นด้วย เออ ใช่ไปหมด")).toBe(true);
+    expect(isCorrectionMessage("ไม่ใช่ว่ามีเซนต์หรอ")).toBe(false);
   });
 });

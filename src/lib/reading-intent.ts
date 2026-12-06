@@ -460,7 +460,8 @@ const SLOW_TRANSIT_EVENT =
 
 export function detectReadingIntent(question: string): ReadingIntent {
   const q = question.trim();
-  if (SLOW_TRANSIT_EVENT.test(q)) return "transit";
+  // "แล้วเกตุเล็งลัคนาคืออะไร" asks what the birth-chart placement means.
+  if (SLOW_TRANSIT_EVENT.test(q) && !/คืออะไร|หมายถึง|แปลว่า|ในดวง(?:เดิม|กำเนิด)|พื้นดวง/.test(q)) return "transit";
   if (NATURE_ASK.test(q) && !NAMED_TIME.test(q)) return "natal";
   if (TRANSIT_HINT.test(q) || WILL_IT.test(q)) return "transit";
   // Every wording the future-date modal recognises (มะรืน, สองวันข้างหน้า,
@@ -781,7 +782,7 @@ export function isPastEventQuestion(question: string): boolean {
 }
 
 /** "ผิดแล้ว เอาใหม่", "ไม่ใช่ช่วงนั้น" — the user says the last answer was wrong. */
-const CORRECTION = /ผิด(?:แล้ว|นะ|อ่ะ|อะ|ครับ|ค่ะ|\s|$)|ไม่ใช่(?:นะ|แล้ว|ช่วง|ปี|ตอน|อายุ|\s|$)|ไม่ตรง|ไม่ถูก|เอาใหม่|ไม่จริง|มั่ว|ข้ามปีทำไม|ไม่ได้ถาม|ตอบคนละเรื่อง|ถามอีกอย่าง|งงไปหมด/;
+const CORRECTION = /ผิด(?:แล้ว|นะ|อ่ะ|อะ|ครับ|ค่ะ|\s|$)|ไม่ใช่(?:นะ|แล้ว|ช่วง|ปี|ตอน|อายุ|\s|$)|ไม่ตรง|ไม่ถูก|เอาใหม่|ไม่จริง|มั่ว|ข้ามปีทำไม|ไม่ได้ถาม|ตอบคนละเรื่อง|ถามอีกอย่าง|งงไปหมด|เห็นด้วยไปหมด|ใช่ไปหมด|ตามน้ำ|โกหก|อะไร(?:เป็น)?(?:ความ)?จริงบ้าง/;
 export function isCorrectionMessage(message: string): boolean {
   return CORRECTION.test(message.trim());
 }

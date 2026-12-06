@@ -37,6 +37,7 @@ import {
   UNKNOWN_TIME_RULE,
   COMPANION_RULE,
   NUMEROLOGY_RULE,
+  CHART_STANCE_RULE,
 } from "@/server/ai/prompt-builder";
 import type { PriorThreadMessage } from "@/server/ai/prompt-builder";
 import { logUsage } from "@/server/ai/usage-logger";
@@ -711,7 +712,7 @@ async function runReading(
   if (skipCredits) {
     systemPrompt = `${systemPrompt}\n\n${CATEGORY_INTRO_SYSTEM_HINT}`;
   } else if (!continuing) {
-    systemPrompt = `${systemPrompt}\n\n${ANSWER_CONTRACT}`;
+    systemPrompt = `${systemPrompt}\n\n${ANSWER_CONTRACT}\n\n${CHART_STANCE_RULE}`;
     // A chat already under way: build on what was said (FOLLOW_UP_RULE).
     if ((priorMessages ?? []).some((m) => m.role === "ASSISTANT") && !isChatSummaryRequest(question)) {
       systemPrompt = `${systemPrompt}\n\n${FOLLOW_UP_RULE}`;
@@ -722,7 +723,7 @@ async function runReading(
     systemPrompt = `${systemPrompt}\n\n${SINGLE_TRANSIT_TIMING_RULE}`;
   }
   if (readingPlan.correction) {
-    systemPrompt += "\n\nผู้ใช้กำลังท้วงคำตอบก่อนหน้า: ยอมรับว่าตีความผิด ถอนข้อสรุปที่ตอบผิดเรื่อง และตอบเฉพาะเรื่องกับช่วงเวลาที่ผู้ใช้ยืนยันล่าสุด ห้ามใช้คำตอบเดิมเป็นหลักฐาน";
+    systemPrompt += "\n\nผู้ใช้กำลังท้วงคำตอบก่อนหน้า: เรื่องจริงในชีวิตที่ผู้ใช้เล่าและช่วงเวลาที่ผู้ใช้ยืนยันล่าสุดให้ยึดตามผู้ใช้ ถอนข้อสรุปที่ขัดกับเรื่องนั้นหรือตอบผิดเรื่อง แต่ตำแหน่งดาว มุม มาตรฐาน และทักษาให้ยึดตามบล็อก ห้ามใช้คำตอบเดิมเป็นหลักฐาน";
   }
   const { conversationHistory, userPrompt } = buildConversationHistory(
     priorMessages ?? [],

@@ -529,6 +529,8 @@ describe("createReading (M3 B2)", () => {
     });
     const followUp = (mocks.generateWithFallback.mock.calls[0]?.[1] as { systemPrompt: string }).systemPrompt;
     expect(followUp).toContain("กฎคุยต่อเนื่อง");
+    // A suggestion from the user is checked against the chart, not agreed to.
+    expect(followUp).toContain("กฎยืนตามดวง");
     // After the answer contract, which overrides format rules above it.
     expect(followUp.indexOf("กฎคุยต่อเนื่อง")).toBeGreaterThan(followUp.indexOf("สัญญาคำตอบ"));
 
