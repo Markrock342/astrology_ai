@@ -7,19 +7,11 @@ import type { BirthInput, PlanetSignRow } from '../types/astrology'
 import type { PlaceCoords } from '../data/placeCoordinates'
 import { PLANETS } from '../data/astrologyConstants'
 import { birthAstroTime } from './birthMoment'
-import {
-  computeSiderealPlanets,
-  formatDegreeInSign,
-  signFromSiderealLongitude,
-} from './siderealPlanets'
-import {
-  computeAntonathiSamrapLagna,
-  suriyayatMoonLongitude,
-  suriyayatSunLongitude,
-} from './antonathiSamrap'
+import { computeSiderealPlanets } from './siderealPlanets'
+import { computeAntonathiSamrapLagna } from './antonathiSamrap'
 import { computeTaksaFromBirth, type TaksaSlot } from './taksa'
 import { lookupSuryayatSync, lookupLagnaSync } from './suryayat/lookup'
-import { hasSuriyayatPlanetFit, suriyayatPlanetLongitude } from './suriyayatPlanets'
+import { classicalPlanetRows } from './classicalPlanetRows'
 
 export type PipelineSource =
   | 'suryayat-100-reference'
@@ -63,34 +55,10 @@ export function fromFormulaPipeline(input: BirthInput, place: PlaceCoords): {
   const lagnaResult = computeAntonathiSamrapLagna(time, place.lat, place.lon, sun?.siderealLongitude ?? 0)
   const lagnaDegreeInSign = lagnaResult.degreeInSign
 
-  // Sun and Moon moved onto the Suriyayat ephemeris (myhora's); the rest
-  // stay Lahiri. The Moon differs by up to 4° — enough to put it in the wrong
-  // sign for hours around each sign change.
-  const toSuriyayat: Record<string, (lon: number, ut: number) => number> = {
-    'อาทิตย์': suriyayatSunLongitude,
-    'จันทร์': suriyayatMoonLongitude,
-  }
-  const planets = PLANETS.map((planet) => {
-    const p = placements.get(planet)
-    const fix = toSuriyayat[planet]
-    if (p && fix) {
-      const { sign, degreeInSign } = signFromSiderealLongitude(fix(p.siderealLongitude, time.ut))
-      return { planet, siderealSign: sign, degreeInSign, degreeText: formatDegreeInSign(degreeInSign) }
-    }
-    // Mercury … Saturn: the fitted Suriyayat correction (suriyayatPlanets.ts).
-    if (p && sun && hasSuriyayatPlanetFit(planet)) {
-      const lon = suriyayatPlanetLongitude(planet, p.siderealLongitude, sun.siderealLongitude, time.ut)
-      const { sign, degreeInSign } = signFromSiderealLongitude(lon)
-      return { planet, siderealSign: sign, degreeInSign, degreeText: formatDegreeInSign(degreeInSign) }
-    }
-    return {
-      planet,
-      siderealSign: p?.siderealSign ?? '—',
-      degreeInSign: p?.degreeInSign,
-      degreeText: p?.degreeText,
-    }
-  })
-
+  // Every planet from the classical สุริยยาตร์ method (classicalSuriyayat.ts):
+  // it reproduces the 100-year table on every day 1941–2040 and myhora's
+  // degrees to the arcminute. The Lahiri ephemeris above is for the lagna only.
+  const planets = classicalPlanetRows(time.date)
   return { planets, lagna: lagnaResult.sign, lagnaDegreeInSign }
 }
 
@@ -138,15 +106,6 @@ function tableDayMidpointUt(input: BirthInput): number {
 // 50 right, the midday split 42.
 const JUDGED_BY_POSITION = new Set(['อาทิตย์', 'จันทร์', 'ราหู', 'เกตุ', 'พุธ', 'ศุกร์', 'อังคาร', 'พฤหัสบดี', 'เสาร์', 'มฤตยู'])
 
-/**
- * Planets whose computed position beats the 100-year table on every day, not
- * only on change days. Audit 2026-11-25, 250 random births vs
- * astro.meemodel.com (myhora's planets): the table had อังคาร in the wrong
- * sign 16 times (days to weeks around each sign change and station; 6% of
- * all days 1941–2040 disagree), the fitted position 2 times, both within
- * 0.3° of a sign edge.
- */
-const POSITION_OVER_TABLE = ['อังคาร'] as const
 
 function settleSignChangesOnTheDay(
   lookup: NonNullable<ReturnType<typeof lookupSuryayatSync>>,
@@ -205,12 +164,6 @@ export function computeFullChartSync(
       birthAstroTime(input, place).ut,
       tableDayMidpointUt(input),
     )
-    if (lookup.source !== 'reference') {
-      for (const planet of POSITION_OVER_TABLE) {
-        const now = formula.planets.find((r) => r.planet === planet)?.siderealSign
-        if (now && now !== '—') settled[planet] = now.replace(/์/g, '') === 'กุมภ' ? 'กุมภ์' : now
-      }
-    }
     const suryayatRows = signsToRows(settled)
     // The 100-year table carries planet signs for most days but a lagna for
     // few of them. The fallback here used to be a hard-coded 'เมษ', so every

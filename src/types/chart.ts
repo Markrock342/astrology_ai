@@ -99,5 +99,8 @@ export const CHART_EVIDENCE_VERSION = 5;
  * and rebuilds for the Thai Rahu (siderealPlanets.ts), which moved 25–47′.
  * v7 (2026-12-03) rebuilds for Mars: back on the Lahiri position, which is
  * myhora's (suriyayatPlanets.ts) — the fitted one was up to ~7° off.
+ * v8 (2026-12-07) rebuilds for every planet: all ten now come from the
+ * classical Suriyayat method (classicalSuriyayat.ts), which matches the
+ * 100-year table on every day and myhora's degrees to the arcminute.
  */
-export const FORMULA_LAGNA_METHOD = "antonathi-saman-v7";
+export const FORMULA_LAGNA_METHOD = "antonathi-saman-v8";

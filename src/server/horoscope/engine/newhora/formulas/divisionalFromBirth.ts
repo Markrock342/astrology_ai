@@ -1,15 +1,15 @@
 /**
  * นวางศ์ (D9) / ตรียางศ์ (D3) — สูตรปรชายาจารี (Parashari)
- * ใช้องศาสถิตรลาหิรี + ลัคนาอันโตนาทีสามัญ สมผุสอาทิตย์อุทัย
+ * ใช้องศาดาวสุริยยาตร์ดั้งเดิม + ลัคนาอันโตนาทีสามัญ สมผุสอาทิตย์อุทัย
  */
 
 import type { BirthInput, PlanetSignRow } from '../types/astrology'
 import type { PlaceCoords } from '../data/placeCoordinates'
-import { PLANETS } from '../data/astrologyConstants'
 import { birthAstroTime } from './birthMoment'
 import { computeAntonathiSamrapLagna } from './antonathiSamrap'
 import { computeDrekkanaSign, computeNavamsaSign } from './divisionalCharts'
 import { computeSiderealPlanets } from './siderealPlanets'
+import { classicalPlanetRows } from './classicalPlanetRows'
 
 export interface DivisionalChartRows {
   lagna: string
@@ -48,15 +48,9 @@ function natalRowsWithDegrees(input: BirthInput, place: PlaceCoords): {
     place.lon,
     placements.get('อาทิตย์')?.siderealLongitude ?? 0,
   )
-  const planets = PLANETS.map((planet) => {
-    const p = placements.get(planet)
-    return {
-      planet,
-      siderealSign: p?.siderealSign ?? '—',
-      degreeInSign: p?.degreeInSign,
-      degreeText: p?.degreeText,
-    }
-  })
+  // Planet degrees from the classical method, as in the natal chart: the
+  // navamsa A checked against myhora (Mars, 9 Dec 2569) came from Lahiri here.
+  const planets = classicalPlanetRows(time.date)
 
   return { planets, lagnaSign: lagna.sign, lagnaDeg: lagna.degreeInSign }
 }
