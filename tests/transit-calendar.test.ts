@@ -29,6 +29,20 @@ describe("transit calendar", () => {
     expect(lines[1]).toContain("(ภพของเรื่องที่ถาม)");
   });
 
+  it("keeps the Moon's days in the asked houses over a month, with how long it stays", () => {
+    // กันย์ lagna: เมษ is ภพ 8 (มรณะ), พฤษภ ภพ 9 (ศุภะ). Ask about ภพ 9 only.
+    const found = findTransitIngresses({ start, end, natalLagna: "กันย์", natalPlanets: natal, positionsAt, focusHouses: [9] });
+    const moon = found.events.filter((e) => e.planet === "จันทร์");
+    expect(moon.length).toBeGreaterThan(0);
+    expect(moon.every((e) => e.to === "พฤษภ" && e.natalHouse === 9)).toBe(true);
+    // In พฤษภ for days 2–3 of each 4-day cycle: it leaves the day after.
+    expect(moon[0]!.day.toISOString().slice(0, 10)).toBe("2026-12-09");
+    expect(moon[0]!.until?.toISOString().slice(0, 10)).toBe("2026-12-10");
+    const lines = formatTransitCalendarForPrompt(found, { label: "เดือนนี้", focusHouses: [9] });
+    expect(lines[0]).toContain("จันทร์จรย้ายทุก 2–3 วัน");
+    expect(lines.join("\n")).toContain("9 ธ.ค. 2569: จันทร์จร ย้าย เมษ → พฤษภ (อยู่ถึง 10 ธ.ค. 2569) เข้าภพศุภะ");
+  });
+
   it("keeps the Moon in a short window and says so when nothing moves", () => {
     const week = findTransitIngresses({
       start,

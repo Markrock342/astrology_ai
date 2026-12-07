@@ -126,6 +126,7 @@ export function buildTransitCalendarPrompt(input: {
     end: input.end,
     natalLagna: input.birthTimeKnown === false ? null : (input.natal.chart?.lagna ?? input.natal.meta.lagna),
     natalPlanets: input.natal.planets,
+    focusHouses: input.birthTimeKnown === false ? [] : input.focusHouses,
     positionsAt: (at) =>
       computeNatalChartFormula({
         ...place,

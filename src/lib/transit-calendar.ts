@@ -21,6 +21,8 @@ export type TransitIngress = {
   natalHouse: number;
   natalHouseName: string | null;
   contacts: string[];
+  /** The Moon only: the last day it is still in that sign. */
+  until?: Date;
 };
 
 /**
@@ -56,8 +58,14 @@ const TURNING_PLANETS = ["อังคาร", "พุธ", "พฤหัสบ�
 const HOLD_DAYS = 5;
 /** Days walked before the period, to know which way each planet was going. */
 const PRE_ROLL_DAYS = 45;
-/** The Moon changes sign every ~2.5 days; past this span it is only noise. */
+/** The Moon changes sign every ~2.5 days: every move is listed up to this span… */
 const MOON_MAX_SPAN_DAYS = 10;
+/**
+ * …and up to two months, only its days in the houses of the question
+ * ("เงินเข้าวันไหน" → จันทร์จรเข้ากดุมภะ/ลาภะ), the day-level timing the
+ * slow planets cannot give. Past that it is noise.
+ */
+const MOON_FOCUS_MAX_SPAN_DAYS = 62;
 const MAX_WALK_DAYS = 400;
 const MAX_LINES = 30;
 const SLOW_FIRST = ["เสาร์", "ราหู", "เกตุ", "พฤหัสบดี", "มฤตยู", "อังคาร", "อาทิตย์", "ศุกร์", "พุธ", "จันทร์"];
@@ -68,6 +76,8 @@ export function findTransitIngresses(input: {
   natalLagna: string | null | undefined;
   natalPlanets: PlanetSignRow[];
   positionsAt: (at: Date) => PlanetSignRow[];
+  /** Houses of the question; the Moon is kept there in a longer period. */
+  focusHouses?: number[];
 }): TransitPeriod {
   const span = Math.min(MAX_WALK_DAYS, Math.max(0, Math.round((input.end.getTime() - input.start.getTime()) / DAY_MS)));
   if (span < 1) return { events: [], motions: [], retroAtStart: [], days: 0 };
@@ -82,6 +92,8 @@ export function findTransitIngresses(input: {
   };
   const positionsAt = (day: Date) => at(Math.round((day.getTime() - input.start.getTime()) / DAY_MS));
   const withMoon = span <= MOON_MAX_SPAN_DAYS;
+  const focus = new Set(input.focusHouses ?? []);
+  const moonInFocus = !withMoon && span <= MOON_FOCUS_MAX_SPAN_DAYS && focus.size > 0;
   const signOf = (rows: PlanetSignRow[]) => new Map(rows.map((r) => [r.planet, r.siderealSign]));
   let prev = signOf(positionsAt(input.start));
   const events: TransitIngress[] = [];
@@ -91,7 +103,7 @@ export function findTransitIngresses(input: {
     const now = signOf(rows);
     const moved = rows.filter((r) => {
       const before = prev.get(r.planet);
-      return before && before !== "—" && r.siderealSign !== "—" && before !== r.siderealSign && (withMoon || r.planet !== "จันทร์");
+      return before && before !== "—" && r.siderealSign !== "—" && before !== r.siderealSign && (withMoon || moonInFocus || r.planet !== "จันทร์");
     });
     if (moved.length) {
       const links = linkTransitToNatal({ natalLagna: input.natalLagna, natalPlanets: input.natalPlanets, transitPlanets: moved });
@@ -110,8 +122,15 @@ export function findTransitIngresses(input: {
     }
     prev = now;
   }
+  // Each Moon stay runs to the day before its next move.
+  const moon = events.filter((e) => e.planet === "จันทร์");
+  moon.forEach((e, i) => {
+    const next = moon[i + 1];
+    if (next) e.until = new Date(next.day.getTime() - DAY_MS);
+  });
+  const kept = moonInFocus ? events.filter((e) => e.planet !== "จันทร์" || focus.has(e.natalHouse)) : events;
   const { motions, retroAtStart } = findMotionChanges({ start: input.start, span, at });
-  return { events, motions, retroAtStart, days: span };
+  return { events: kept, motions, retroAtStart, days: span };
 }
 
 function longitude(row: PlanetSignRow | undefined): number | null {
@@ -227,9 +246,12 @@ function formatIngresses(
   const focus = new Set(opts.focusHouses ?? []);
   const head =
     `[transit_calendar] ระบบเดินดาวจรทีละวันตลอดช่วง ${opts.label} (${found.days} วัน คำนวณ 09:00 น. ทุกวัน) ` +
-    "วันที่ดาวจรย้ายราศีมีดังนี้ วันอื่นที่ไม่อยู่ในรายการดาวอยู่ราศีเดิมต่อเนื่อง:";
+    "วันที่ดาวจรย้ายราศีมีดังนี้ วันอื่นที่ไม่อยู่ในรายการดาวอยู่ราศีเดิมต่อเนื่อง" +
+    (found.days > MOON_MAX_SPAN_DAYS && found.events.some((e) => e.planet === "จันทร์")
+      ? " (จันทร์จรย้ายทุก 2–3 วัน จึงแสดงเฉพาะวันที่เข้าภพของเรื่องที่ถาม):"
+      : ":");
   if (!found.events.length) {
-    return [head, "- ไม่มีดาวจรดวงใดย้ายราศีในช่วงนี้ (ไม่นับจันทร์ถ้าช่วงยาวเกิน 10 วัน) ตำแหน่งตาม [transit] ใช้ได้ทั้งช่วง"];
+    return [head, "- ไม่มีดาวจรดวงใดย้ายราศีในช่วงนี้ (ช่วงยาวเกิน 10 วันนับจันทร์เฉพาะวันที่เข้าภพของเรื่องที่ถาม) ตำแหน่งตาม [transit] ใช้ได้ทั้งช่วง"];
   }
   // A long window can hold dozens of moves; keep the slow and the asked-about ones.
   let events = found.events;
@@ -242,7 +264,8 @@ function formatIngresses(
   for (const e of events) {
     const where = e.natalHouseName ? ` เข้าภพ${e.natalHouseName}ของพื้นดวง${focus.has(e.natalHouse) ? " (ภพของเรื่องที่ถาม)" : ""}` : "";
     const contacts = e.contacts.length ? ` · ${e.contacts.join(" · ")}` : "";
-    lines.push(`- ${thaiDayLabel(e.day)}: ${e.planet}จร ย้าย ${e.from} → ${e.to}${where}${contacts}`);
+    const stay = e.until ? ` (อยู่ถึง ${thaiDayLabel(e.until)})` : "";
+    lines.push(`- ${thaiDayLabel(e.day)}: ${e.planet}จร ย้าย ${e.from} → ${e.to}${stay}${where}${contacts}`);
   }
   if (events.length < found.events.length) {
     lines.push(`- (ตัดดาวเร็วออก ${found.events.length - events.length} รายการ เพราะช่วงยาว)`);
