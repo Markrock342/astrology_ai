@@ -823,6 +823,13 @@ export function timelineIncludesPast(question: string): boolean {
  */
 const DAY_PICK_PATTERN =
   /วันไหน|วันใด|วันอะไรดี|วันดี|ฤกษ์|หาวัน|เลือกวัน|วันที่เหมาะ|วันที่ดี|ดีวันไหน|ควรเป็นวัน/;
+/**
+ * "ไปคำนวณทุกวันเลยสิ", "ไล่ดูทีละวัน", "เงินเข้าวันที่เท่าไหร่" — asking for
+ * the days themselves. These went to a month's two-sample reading, which
+ * answered that it had no daily data (Dec 2026).
+ */
+const DAILY_WALK_PATTERN =
+  /(?:คำนวณ|ไล่|ดู|เช็[คก]|เดิน|สแกน|หา)\s*(?:ดู|ดวง|ดาว|ให้)?\s*(?:ให้|ไป)?\s*(?:ทุกวัน|ทีละวัน|รายวัน|วันต่อวัน)|วันที่\s*เท่า(?:ไหร่|ไร|ไร่)/;
 const PERIOD_PICK_PATTERN = /ช่วงไหน|ช่วงใด|เดือนไหน|เดือนใด|เมื่อไหร่ดี|เมื่อไรดี|ตอนไหนดี|ช่วงที่เหมาะ|ช่วงที่ดี/;
 const SHORT_PERIOD_PATTERN = /เดือนนี้|เดือนหน้า|สัปดาห์|อาทิตย์นี้|อาทิตย์หน้า|อีก\s*\d+\s*(วัน|เดือน)|\d+\s*เดือน|ปีนี้|ปีหน้า/;
 
@@ -855,7 +862,7 @@ export function isRecallQuestion(question: string): boolean {
 export function isDayPickQuestion(question: string): boolean {
   const q = question.trim();
   if (isRecallQuestion(q)) return false;
-  if (DAY_PICK_PATTERN.test(q)) return true;
+  if (DAY_PICK_PATTERN.test(q) || DAILY_WALK_PATTERN.test(q)) return true;
   // "ปีหน้าเดือนไหนเหมาะแต่งงาน": a milestone, but inside a named year — walk
   // that year. Checked before LIFE_SCALE, which used to drop it to one day.
   if (PERIOD_PICK_PATTERN.test(q) && SHORT_PERIOD_PATTERN.test(q)) return true;

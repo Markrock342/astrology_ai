@@ -545,6 +545,19 @@ describe("createReading (M3 B2)", () => {
     expect(first).not.toContain("กฎคุยต่อเนื่อง");
   });
 
+  it("walks a month's transit day by day and lets the model name the dates", async () => {
+    await createReading({
+      userId: "user-1",
+      categorySlug: "career",
+      question: "เดือนนี้การเงินเป็นยังไงบ้าง",
+      idempotencyKey: "key-calendar",
+    });
+    const call = mocks.generateWithFallback.mock.calls[0]?.[1] as { systemPrompt: string; userPrompt: string };
+    expect(call.userPrompt).toContain("[transit_calendar]");
+    expect(call.systemPrompt).toContain("กฎปฏิทินดาวจร");
+    expect(call.systemPrompt).not.toContain("ข้อจำกัดหลักฐานเวลารอบนี้");
+  });
+
   it("hands a phone number to the model already summed, with its rule", async () => {
     await createReading({
       userId: "user-1",

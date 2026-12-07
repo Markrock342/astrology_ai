@@ -350,6 +350,8 @@ export type BuildUserPromptOptions = {
   companionText?: string | null;
   /** เลขศาสตร์/ทักษาปกรณ์ worked out for numbers and names in the question. */
   numerologyText?: string | null;
+  /** Sign changes inside the asked period, walked day by day ([transit_calendar]). */
+  transitCalendarText?: string | null;
   /** A computed life timeline ([timeline] block) for "when will…" questions. */
   timelineText?: string | null;
   dayScanText?: string | null;
@@ -439,6 +441,13 @@ export const SINGLE_TRANSIT_TIMING_RULE =
   "ข้อจำกัดหลักฐานเวลารอบนี้: มีข้อมูลตำแหน่งดาวเฉพาะวันที่ระบุ หรือจุดตัวอย่างต้นและปลายช่วง ไม่มีผลคำนวณวันย้ายราศีหรือวันพ้นระยะกุม " +
   "ห้ามระบุหรือเดาวัน/ช่วงวันที่ดาวจะพ้นทับ คลายมุม หรือวันที่ลูกค้าจะกลับมาและปิดดีล รวมถึงคำว่าสัปดาห์หน้าหรือปลายเดือน " +
   "ถ้าถามว่าออกเมื่อไหร่ ให้คงประธานเป็นดาวที่พูดถึง แยกการย้ายราศีจากการพ้นระยะกุม และบอกตรง ๆ ว่าข้อมูลรอบนี้ยังระบุวันนั้นไม่ได้ ห้ามเปลี่ยนเป็นผู้ถามย้ายบ้าน";
+
+/** A period with its sign changes computed day by day ([transit_calendar]). */
+export const TRANSIT_CALENDAR_RULE =
+  "กฎปฏิทินดาวจร (บังคับ): ระบบคำนวณดาวจรทุกวันของช่วงนี้แล้ว วันที่ดาวย้ายราศีอยู่ในบล็อก [transit_calendar] " +
+  "ถ้าผู้ใช้ถามว่าวันไหน ช่วงไหน หรือเมื่อไหร่ ให้ตอบเป็นวันที่จากบล็อกนี้ พร้อมบอกว่าวันนั้นดาวอะไรย้ายเข้าภพไหนและกุมหรือเล็งดาวเดิมดวงใด " +
+  "ช่วงระหว่างสองวันในรายการให้เรียกว่า 'ตั้งแต่ … ถึง …' ห้ามพูดว่าระบบไม่ได้คำนวณรายวันหรือไม่มีข้อมูลรายวัน " +
+  "ห้ามแต่งวันที่ไม่อยู่ในบล็อก และห้ามฟันธงว่าเงินหรือเหตุการณ์จะเกิดวันนั้นแน่ ให้บอกว่าเป็นวันที่ดวงเปลี่ยนจังหวะ";
 
 /**
  * The 17-topic walk, for an overview only. It sat in the method rule of
@@ -752,6 +761,7 @@ export function buildUserPrompt(
     );
   }
 
+  if (opts.transitCalendarText) lines.push(opts.transitCalendarText, "");
   if (opts.timelineText) lines.push(opts.timelineText, "");
   if (opts.dayScanText) lines.push(opts.dayScanText, "");
   if (opts.companionText) lines.push(opts.companionText, "");

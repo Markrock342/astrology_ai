@@ -26,6 +26,7 @@ import {
   PAST_TIMELINE_RULE,
   ANSWER_CONTRACT,
   SINGLE_TRANSIT_TIMING_RULE,
+  TRANSIT_CALENDAR_RULE,
   CHAT_SUMMARY_RULE,
   isChatSummaryRequest,
   NO_PARTNER_CHART_RULE,
@@ -61,7 +62,8 @@ import {
   isOverviewQuestion,
 } from "@/lib/reading-intent";
 import { buildLifeTimelinePrompt } from "@/server/horoscope/life-timeline-service";
-import { buildDayScanPrompt } from "@/server/horoscope/day-scan-service";
+import { buildDayScanPrompt, buildTransitCalendarPrompt } from "@/server/horoscope/day-scan-service";
+import { topicHousesOf } from "@/lib/question-topics";
 import { buildCompanionsPrompt } from "@/server/horoscope/companion-service";
 import { buildNumerologyPrompt } from "@/lib/numerology";
 import type { Companion } from "@/lib/companions";
@@ -642,6 +644,19 @@ async function runReading(
       ? computeTaksaTwoLayers(natalChart.input, transitWindow.sampleAt)
       : null;
   const taksaSlots = taksaLayers ? transitRoleSlots(taksaLayers) : null;
+  // A period is walked day by day for its sign changes, so "วันไหน" inside a
+  // month is answered from computed dates, not refused or guessed.
+  const transitCalendarText =
+    !timelineText && !dayScanText && transitWindow.intent === "transit"
+      ? buildTransitCalendarPrompt({
+          natal: natalChart,
+          start: transitWindow.start,
+          end: transitWindow.end,
+          label: transitWindow.label,
+          focusHouses: topicHousesOf(intentQuestion),
+          birthTimeKnown: profile.birthTimeKnown,
+        })
+      : null;
   const taksaNowText = taksaLayers ? formatTaksaTwoStepForPrompt(taksaLayers) : null;
   // The houses the question is about, by the team's topic table.
   const questionFocusText = profile.birthTimeKnown
@@ -721,7 +736,7 @@ async function runReading(
   }
   const intakeAnswers = parseIntakeAnswers(intakeRow?.answers);
   if (!timelineText && !dayScanText && transitWindow.intent === "transit") {
-    systemPrompt = `${systemPrompt}\n\n${SINGLE_TRANSIT_TIMING_RULE}`;
+    systemPrompt = `${systemPrompt}\n\n${transitCalendarText ? TRANSIT_CALENDAR_RULE : SINGLE_TRANSIT_TIMING_RULE}`;
   }
   if (readingPlan.correction) {
     systemPrompt += "\n\nผู้ใช้กำลังท้วงคำตอบก่อนหน้า: เรื่องจริงในชีวิตที่ผู้ใช้เล่าและช่วงเวลาที่ผู้ใช้ยืนยันล่าสุดให้ยึดตามผู้ใช้ ถอนข้อสรุปที่ขัดกับเรื่องนั้นหรือตอบผิดเรื่อง แต่ตำแหน่งดาว มุม มาตรฐาน และทักษาให้ยึดตามบล็อก ห้ามใช้คำตอบเดิมเป็นหลักฐาน";
@@ -749,6 +764,7 @@ async function runReading(
       dayScanText,
       companionText,
       numerologyText,
+      transitCalendarText,
       intakeText: intakeAnswers ? formatIntakeForPrompt(intakeAnswers) : null,
       userContextText: formatUserAiMemoryForPrompt(userAiMemory),
       userFactsText: formatUserFactsForPrompt(userAiMemory),

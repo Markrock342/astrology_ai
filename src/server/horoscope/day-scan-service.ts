@@ -7,6 +7,7 @@ import { resolveMemoryFocusKeys } from "@/server/horoscope/engine/derive-chart-m
 import { computeTaksaFromBirth } from "@/lib/taksa";
 import { dayScanDates } from "@/lib/reading-intent";
 import { formatDayCheckForPrompt, formatDayScanForPrompt, scanDays } from "@/lib/day-scan";
+import { findTransitIngresses, formatTransitCalendarForPrompt } from "@/lib/transit-calendar";
 
 /** When the question names no life area, the houses most day-picks are about. */
 const GENERAL_HOUSES = [1, 10, 11];
@@ -103,4 +104,40 @@ export function buildDayScanPrompt(input: {
     return lines.length ? lines.join("\n") : null;
   }
   return formatDayScanForPrompt(scan).join("\n");
+}
+
+/**
+ * The asked period walked day by day for sign changes ([transit_calendar]),
+ * from the same engine and birthplace as the day scan.
+ */
+export function buildTransitCalendarPrompt(input: {
+  natal: ChartJson;
+  start: Date;
+  end: Date;
+  label: string;
+  focusHouses?: number[];
+  birthTimeKnown?: boolean;
+}): string | null {
+  const birth = input.natal.input;
+  const place = { country: birth.country, province: birth.province, district: birth.district };
+  const bkk = (d: Date) => new Date(d.getTime() + 7 * 3_600_000);
+  const found = findTransitIngresses({
+    start: input.start,
+    end: input.end,
+    natalLagna: input.birthTimeKnown === false ? null : (input.natal.chart?.lagna ?? input.natal.meta.lagna),
+    natalPlanets: input.natal.planets,
+    positionsAt: (at) =>
+      computeNatalChartFormula({
+        ...place,
+        day: bkk(at).getUTCDate(),
+        month: bkk(at).getUTCMonth() + 1,
+        year: bkk(at).getUTCFullYear(),
+        time: "09:00",
+      }).planets,
+  });
+  if (!found.days) return null;
+  return formatTransitCalendarForPrompt(found, {
+    label: input.label,
+    focusHouses: input.birthTimeKnown === false ? [] : input.focusHouses,
+  }).join("\n");
 }

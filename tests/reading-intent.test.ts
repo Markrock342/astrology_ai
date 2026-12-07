@@ -8,7 +8,7 @@ import {
   shouldPromptForFutureDate,
   suggestedFutureDateKey,
 } from "@/lib/reading-intent";
-import { bangkokDateKey } from "@/lib/reading-intent";
+import { bangkokDateKey, isDayPickQuestion } from "@/lib/reading-intent";
 
 const NOW = new Date("2026-09-08T05:17:00.000Z"); // 12:17 ICT
 
@@ -169,3 +169,13 @@ describe("being told it agrees with everything is a correction", () => {
     expect(isCorrectionMessage("ไม่ใช่ว่ามีเซนต์หรอ")).toBe(false);
   });
 });
+
+describe("asking for the days themselves", () => {
+  it("walks the days when told to compute every day", () => {
+    expect(isDayPickQuestion("เดือนนี้ผมจะมีเงินเข้าไหม · ไปคำนวณทุกวันเลยสิครับ")).toBe(true);
+    expect(isDayPickQuestion("ไล่ดูทีละวันให้หน่อย")).toBe(true);
+    expect(isDayPickQuestion("เดือนนี้จะได้เงินวันที่เท่าไหร่")).toBe(true);
+    expect(isDayPickQuestion("ช่วงนี้เหนื่อยทุกวันเลย ดวงเป็นยังไง")).toBe(false);
+  });
+});
+
