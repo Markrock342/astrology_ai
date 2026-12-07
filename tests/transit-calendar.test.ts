@@ -39,7 +39,40 @@ describe("transit calendar", () => {
     });
     expect(week.events.every((e) => e.planet === "จันทร์")).toBe(true);
     expect(week.events.length).toBeGreaterThan(0);
-    const still = formatTransitCalendarForPrompt({ events: [], days: 24 }, { label: "เดือนนี้" });
+    const still = formatTransitCalendarForPrompt({ events: [], motions: [], retroAtStart: [], days: 24 }, { label: "เดือนนี้" });
     expect(still[1]).toContain("ไม่มีดาวจรดวงใดย้ายราศี");
+  });
+
+  it("dates a turn backward and forward, and the flipping days before it as มนท์", () => {
+    // Mars: forward 1°/day to day 10, flips day to day 11–14, back from 15, forward again from 25.
+    const marsAt = (k: number) => {
+      if (k <= 10) return 10 + k;
+      if (k <= 14) return 20 + (k % 2 ? 0.01 : 0);
+      if (k <= 24) return 20 - (k - 14) * 0.5;
+      return 15 + (k - 24) * 0.5;
+    };
+    const rows = (at: Date) => {
+      const k = Math.round((at.getTime() - start.getTime()) / 86_400_000);
+      return [{ planet: "อังคาร", siderealSign: "เมษ", degreeInSign: marsAt(k) }];
+    };
+    const found = findTransitIngresses({ start, end, natalLagna: "กันย์", natalPlanets: natal, positionsAt: rows });
+    expect(found.retroAtStart).toEqual([]);
+    // Day 14 is the first of a held backward run; days 12–13 flipped. The
+    // forward turn (day 25) falls after the period and is not listed.
+    expect(found.motions.map((m) => [m.kind, m.day.toISOString().slice(0, 10), m.stillFrom?.toISOString().slice(0, 10)])).toEqual([
+      ["พักร์", "2026-12-21", "2026-12-19"],
+    ]);
+    const text = formatTransitCalendarForPrompt(found, { label: "เดือนนี้" }).join("\n");
+    expect(text).toContain("21 ธ.ค. 2569: อังคารจร มนท์ตั้งแต่ 19 ธ.ค. 2569 แล้วเริ่มพักร์ (ถอยหลัง) ในราศีเมษ");
+  });
+
+  it("says when a planet is already retrograde on the first day", () => {
+    const rows = (at: Date) => {
+      const k = Math.round((at.getTime() - start.getTime()) / 86_400_000);
+      return [{ planet: "เสาร์", siderealSign: "มีน", degreeInSign: 20 - k * 0.05 }];
+    };
+    const found = findTransitIngresses({ start, end, natalLagna: "กันย์", natalPlanets: natal, positionsAt: rows });
+    expect(found.retroAtStart).toEqual([{ planet: "เสาร์", sign: "มีน", since: null }]);
+    expect(formatTransitCalendarForPrompt(found, { label: "เดือนนี้" }).join("\n")).toContain("ต้นช่วง: เสาร์จร กำลังพักร์อยู่ในราศีมีน");
   });
 });

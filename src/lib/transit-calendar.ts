@@ -1,6 +1,7 @@
 import type { PlanetSignRow } from "@/types/chart";
 import { linkTransitToNatal } from "@/lib/transit-to-natal";
 import { thaiDayLabel } from "@/lib/day-scan";
+import { normalizeSignName, SIGNS } from "@/lib/chart-theme";
 
 /**
  * The days a transit planet changes sign inside the asked period, walked one
@@ -22,7 +23,39 @@ export type TransitIngress = {
   contacts: string[];
 };
 
+/**
+ * A planet turning back (พักร์) or forward again (เสริด). Words as the
+ * Royal Institute dictionary has them (th.wiktionary "พักร"): a planet seen
+ * moving three ways — เสริด ไปข้างหน้า, พักร ถอยหลัง, มน อยู่กับที่.
+ */
+export type TransitMotionChange = {
+  day: Date;
+  planet: string;
+  kind: "พักร์" | "เสริด";
+  sign: string;
+  /** First of the days it stood nearly still (มนท์) before turning, if any. */
+  stillFrom: Date | null;
+};
+
+export type TransitPeriod = {
+  events: TransitIngress[];
+  motions: TransitMotionChange[];
+  /** Planets already retrograde on the first day, and since when if seen. */
+  retroAtStart: Array<{ planet: string; sign: string; since: Date | null }>;
+  days: number;
+};
+
 const DAY_MS = 86_400_000;
+/** Sun and Moon never turn; ราหู and เกตุ always run backward in this method. */
+const TURNING_PLANETS = ["อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์", "มฤตยู"];
+/**
+ * The classical arithmetic floors every stage, so near a station the daily
+ * step flips sign day to day (อังคาร, 31 Dec 2026–13 Jan 2027). A direction
+ * counts once it holds this many days; the flipping days are มนท์.
+ */
+const HOLD_DAYS = 5;
+/** Days walked before the period, to know which way each planet was going. */
+const PRE_ROLL_DAYS = 45;
 /** The Moon changes sign every ~2.5 days; past this span it is only noise. */
 const MOON_MAX_SPAN_DAYS = 10;
 const MAX_WALK_DAYS = 400;
@@ -35,16 +68,26 @@ export function findTransitIngresses(input: {
   natalLagna: string | null | undefined;
   natalPlanets: PlanetSignRow[];
   positionsAt: (at: Date) => PlanetSignRow[];
-}): { events: TransitIngress[]; days: number } {
+}): TransitPeriod {
   const span = Math.min(MAX_WALK_DAYS, Math.max(0, Math.round((input.end.getTime() - input.start.getTime()) / DAY_MS)));
-  if (span < 1) return { events: [], days: 0 };
+  if (span < 1) return { events: [], motions: [], retroAtStart: [], days: 0 };
+  const rowsAt = new Map<number, PlanetSignRow[]>();
+  const at = (k: number) => {
+    let rows = rowsAt.get(k);
+    if (!rows) {
+      rows = input.positionsAt(new Date(input.start.getTime() + k * DAY_MS));
+      rowsAt.set(k, rows);
+    }
+    return rows;
+  };
+  const positionsAt = (day: Date) => at(Math.round((day.getTime() - input.start.getTime()) / DAY_MS));
   const withMoon = span <= MOON_MAX_SPAN_DAYS;
   const signOf = (rows: PlanetSignRow[]) => new Map(rows.map((r) => [r.planet, r.siderealSign]));
-  let prev = signOf(input.positionsAt(input.start));
+  let prev = signOf(positionsAt(input.start));
   const events: TransitIngress[] = [];
   for (let k = 1; k <= span; k++) {
     const day = new Date(input.start.getTime() + k * DAY_MS);
-    const rows = input.positionsAt(day);
+    const rows = positionsAt(day);
     const now = signOf(rows);
     const moved = rows.filter((r) => {
       const before = prev.get(r.planet);
@@ -67,11 +110,101 @@ export function findTransitIngresses(input: {
     }
     prev = now;
   }
-  return { events, days: span };
+  const { motions, retroAtStart } = findMotionChanges({ start: input.start, span, at });
+  return { events, motions, retroAtStart, days: span };
+}
+
+function longitude(row: PlanetSignRow | undefined): number | null {
+  if (!row || row.degreeInSign === undefined) return null;
+  const i = (SIGNS as readonly string[]).indexOf(normalizeSignName(row.siderealSign));
+  return i < 0 ? null : i * 30 + row.degreeInSign;
+}
+
+function findMotionChanges(input: {
+  start: Date;
+  span: number;
+  at: (k: number) => PlanetSignRow[];
+}): Pick<TransitPeriod, "motions" | "retroAtStart"> {
+  const dayOf = (k: number) => new Date(input.start.getTime() + k * DAY_MS);
+  const first = -PRE_ROLL_DAYS;
+  // Look past the end so a turn on the last days can be confirmed.
+  const last = input.span + HOLD_DAYS;
+  const motions: TransitMotionChange[] = [];
+  const retroAtStart: TransitPeriod["retroAtStart"] = [];
+  for (const planet of TURNING_PLANETS) {
+    const lon = (k: number) => longitude(input.at(k).find((r) => r.planet === planet));
+    // Each day's step: −1 back, +1 forward, 0 standing.
+    const dirs: Array<{ k: number; dir: number }> = [];
+    let before = lon(first);
+    for (let k = first + 1; k <= last; k++) {
+      const now = lon(k);
+      if (before === null || now === null) {
+        before = now;
+        continue;
+      }
+      let step = now - before;
+      if (step > 180) step -= 360;
+      if (step < -180) step += 360;
+      dirs.push({ k, dir: step < 0 ? -1 : step > 0 ? 1 : 0 });
+      before = now;
+    }
+    // Runs of one direction held HOLD_DAYS or more.
+    const runs: Array<{ from: number; to: number; dir: number }> = [];
+    for (let i = 0; i < dirs.length; ) {
+      let j = i;
+      while (j + 1 < dirs.length && dirs[j + 1]!.dir === dirs[i]!.dir && dirs[j + 1]!.k === dirs[j]!.k + 1) j++;
+      if (dirs[i]!.dir !== 0 && j - i + 1 >= HOLD_DAYS) runs.push({ from: dirs[i]!.k, to: dirs[j]!.k, dir: dirs[i]!.dir });
+      i = j + 1;
+    }
+    const signAt = (k: number) => normalizeSignName(input.at(k).find((r) => r.planet === planet)?.siderealSign ?? "");
+    for (let r = 1; r < runs.length; r++) {
+      const prev = runs[r - 1]!;
+      const next = runs[r]!;
+      if (prev.dir === next.dir || next.from < 1 || next.from > input.span) continue;
+      motions.push({
+        day: dayOf(next.from),
+        planet,
+        kind: next.dir < 0 ? "พักร์" : "เสริด",
+        sign: signAt(next.from),
+        stillFrom: next.from - prev.to > 1 ? dayOf(Math.max(prev.to + 1, 0)) : null,
+      });
+    }
+    const current = [...runs].reverse().find((run) => run.from <= 0);
+    if (current && current.dir < 0 && current.to >= 0) {
+      const opened = runs.indexOf(current) > 0;
+      retroAtStart.push({ planet, sign: signAt(0), since: opened ? dayOf(current.from) : null });
+    }
+  }
+  motions.sort((a, b) => a.day.getTime() - b.day.getTime());
+  return { motions, retroAtStart };
 }
 
 export function formatTransitCalendarForPrompt(
-  found: { events: TransitIngress[]; days: number },
+  found: TransitPeriod,
+  opts: { label: string; focusHouses?: number[] },
+): string[] {
+  return [...formatIngresses(found, opts), ...formatMotions(found)];
+}
+
+function formatMotions(found: TransitPeriod): string[] {
+  if (!found.motions.length && !found.retroAtStart.length) {
+    return ["- ทิศเดินของดาว: ไม่มีดาวจรดวงใดเริ่มหรือพ้นพักร์ในช่วงนี้ และไม่มีดาวที่กำลังพักร์อยู่"];
+  }
+  const lines = ["ทิศเดินของดาวจร (พักร์ = เดินถอยหลัง · มนท์ = เกือบหยุดนิ่ง · เสริด = เดินหน้า):"];
+  for (const r of found.retroAtStart) {
+    lines.push(`- ต้นช่วง: ${r.planet}จร กำลังพักร์อยู่ในราศี${r.sign}${r.since ? ` (เริ่มพักร์ ${thaiDayLabel(r.since)})` : ""}`);
+  }
+  for (const m of found.motions) {
+    const still = m.stillFrom ? `มนท์ตั้งแต่ ${thaiDayLabel(m.stillFrom)} แล้ว` : "";
+    lines.push(
+      `- ${thaiDayLabel(m.day)}: ${m.planet}จร ${still}${m.kind === "พักร์" ? "เริ่มพักร์ (ถอยหลัง)" : "พ้นพักร์ กลับเดินหน้า (เสริด)"} ในราศี${m.sign}`,
+    );
+  }
+  return lines;
+}
+
+function formatIngresses(
+  found: TransitPeriod,
   opts: { label: string; focusHouses?: number[] },
 ): string[] {
   const focus = new Set(opts.focusHouses ?? []);
