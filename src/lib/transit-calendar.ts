@@ -55,10 +55,17 @@ const DAY_MS = 86_400_000;
 const TURNING_PLANETS = ["อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์", "มฤตยู"];
 /**
  * The classical arithmetic floors every stage, so near a station the daily
- * step flips sign day to day (อังคาร, 31 Dec 2026–13 Jan 2027). A direction
- * counts once it holds this many days; the flipping days are มนท์.
+ * step flips sign day to day (อังคาร, 31 Dec 2026–13 Jan 2027), and มฤตยู,
+ * under an arcminute a day, steps 0 or 1 for weeks. Waiting for one direction
+ * to hold five days dated those turns 2 weeks (อังคาร) to a month (มฤตยู)
+ * after the Thai almanac (astro.meemodel.com, 2025–2027). A turn is now the
+ * day of the extreme, counted once the planet has drawn back this far from it.
  */
-const HOLD_DAYS = 5;
+const TURN_CONFIRM_DEG = 10 / 60;
+/** Days before a turn still within this of the extreme are its มนท์. */
+const STILL_DEG = 3 / 60;
+/** Look past the end so a turn on the last days can be confirmed (มฤตยู needs ~3 weeks). */
+const LOOK_AHEAD_DAYS = 40;
 /** Days walked before the period, to know which way each planet was going. */
 const PRE_ROLL_DAYS = 45;
 /** The Moon changes sign every ~2.5 days: every move is listed up to this span… */
@@ -165,53 +172,76 @@ function findMotionChanges(input: {
 }): Pick<TransitPeriod, "motions" | "retroAtStart"> {
   const dayOf = (k: number) => new Date(input.start.getTime() + k * DAY_MS);
   const first = -PRE_ROLL_DAYS;
-  // Look past the end so a turn on the last days can be confirmed.
-  const last = input.span + HOLD_DAYS;
+  const last = input.span + LOOK_AHEAD_DAYS;
   const motions: TransitMotionChange[] = [];
   const retroAtStart: TransitPeriod["retroAtStart"] = [];
   for (const planet of TURNING_PLANETS) {
-    const lon = (k: number) => longitude(input.at(k).find((r) => r.planet === planet));
-    // Each day's step: −1 back, +1 forward, 0 standing.
-    const dirs: Array<{ k: number; dir: number }> = [];
-    let before = lon(first);
-    for (let k = first + 1; k <= last; k++) {
-      const now = lon(k);
-      if (before === null || now === null) {
-        before = now;
+    // Unwrapped longitude, day by day.
+    const series: Array<{ k: number; lon: number }> = [];
+    for (let k = first; k <= last; k++) {
+      const now = longitude(input.at(k).find((r) => r.planet === planet));
+      if (now === null) continue;
+      const prev = series.at(-1);
+      let lon = now;
+      if (prev) {
+        let step = now - (((prev.lon % 360) + 360) % 360);
+        if (step > 180) step -= 360;
+        if (step < -180) step += 360;
+        lon = prev.lon + step;
+      }
+      series.push({ k, lon });
+    }
+    if (series.length < 2) continue;
+    // Zigzag: follow the running extreme; a turn is confirmed when the planet
+    // has drawn back TURN_CONFIRM_DEG from it, and is dated at the extreme
+    // (its last day, where it stands on a plateau).
+    const turns: Array<{ i: number; dir: number }> = [];
+    let dir = 0;
+    let hi = 0;
+    let lo = 0;
+    let ext = 0;
+    for (let i = 1; i < series.length; i++) {
+      const v = series[i]!.lon;
+      if (dir === 0) {
+        if (v >= series[hi]!.lon) hi = i;
+        if (v <= series[lo]!.lon) lo = i;
+        if (series[hi]!.lon - v >= TURN_CONFIRM_DEG) {
+          if (hi > 0) turns.push({ i: hi, dir: -1 });
+          dir = -1;
+          ext = lo = i;
+        } else if (v - series[lo]!.lon >= TURN_CONFIRM_DEG) {
+          if (lo > 0) turns.push({ i: lo, dir: 1 });
+          dir = 1;
+          ext = hi = i;
+        }
         continue;
       }
-      let step = now - before;
-      if (step > 180) step -= 360;
-      if (step < -180) step += 360;
-      dirs.push({ k, dir: step < 0 ? -1 : step > 0 ? 1 : 0 });
-      before = now;
-    }
-    // Runs of one direction held HOLD_DAYS or more.
-    const runs: Array<{ from: number; to: number; dir: number }> = [];
-    for (let i = 0; i < dirs.length; ) {
-      let j = i;
-      while (j + 1 < dirs.length && dirs[j + 1]!.dir === dirs[i]!.dir && dirs[j + 1]!.k === dirs[j]!.k + 1) j++;
-      if (dirs[i]!.dir !== 0 && j - i + 1 >= HOLD_DAYS) runs.push({ from: dirs[i]!.k, to: dirs[j]!.k, dir: dirs[i]!.dir });
-      i = j + 1;
+      if (dir * (v - series[ext]!.lon) >= 0) ext = i;
+      else if (dir * (series[ext]!.lon - v) >= TURN_CONFIRM_DEG) {
+        turns.push({ i: ext, dir: -dir });
+        dir = -dir;
+        ext = i;
+      }
     }
     const signAt = (k: number) => normalizeSignName(input.at(k).find((r) => r.planet === planet)?.siderealSign ?? "");
-    for (let r = 1; r < runs.length; r++) {
-      const prev = runs[r - 1]!;
-      const next = runs[r]!;
-      if (prev.dir === next.dir || next.from < 1 || next.from > input.span) continue;
+    for (const turn of turns) {
+      const { k, lon } = series[turn.i]!;
+      if (k < 1 || k > input.span) continue;
+      let j = turn.i;
+      while (j > 0 && Math.abs(series[j - 1]!.lon - lon) <= STILL_DEG) j--;
       motions.push({
-        day: dayOf(next.from),
+        day: dayOf(k),
         planet,
-        kind: next.dir < 0 ? "พักร์" : "เดินหน้า",
-        sign: signAt(next.from),
-        stillFrom: next.from - prev.to > 1 ? dayOf(Math.max(prev.to + 1, 0)) : null,
+        kind: turn.dir < 0 ? "พักร์" : "เดินหน้า",
+        sign: signAt(k),
+        stillFrom: k - series[j]!.k >= 2 ? dayOf(Math.max(series[j]!.k, 0)) : null,
       });
     }
-    const current = [...runs].reverse().find((run) => run.from <= 0);
-    if (current && current.dir < 0 && current.to >= 0) {
-      const opened = runs.indexOf(current) > 0;
-      retroAtStart.push({ planet, sign: signAt(0), since: opened ? dayOf(current.from) : null });
-    }
+    // Direction on day 0: the turn before it, else the one after it, else the trend.
+    const before = [...turns].reverse().find((t) => series[t.i]!.k <= 0);
+    const after = turns.find((t) => series[t.i]!.k > 0);
+    const goingBack = before ? before.dir < 0 : after ? after.dir > 0 : dir < 0;
+    if (goingBack) retroAtStart.push({ planet, sign: signAt(0), since: before ? dayOf(series[before.i]!.k) : null });
   }
   motions.sort((a, b) => a.day.getTime() - b.day.getTime());
   return { motions, retroAtStart };

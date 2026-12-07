@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PlanetSignRow } from "@/types/chart";
 import { findTransitIngresses, formatTransitCalendarForPrompt } from "@/lib/transit-calendar";
+import { computeNatalChartFormula } from "@/server/horoscope/engine/compute-chart";
 
 const row = (planet: string, siderealSign: string): PlanetSignRow => ({ planet, siderealSign });
 const start = new Date("2026-12-07T02:00:00Z");
@@ -64,7 +65,7 @@ describe("transit calendar", () => {
   });
 
   it("dates a turn backward and forward, and the flipping days before it as มนท์", () => {
-    // Mars: forward 1°/day to day 10, flips day to day 11–14, back from 15, forward again from 25.
+    // Mars: forward 1°/day to day 10, flips day to day 11–14, back from 15, forward again after day 24.
     const marsAt = (k: number) => {
       if (k <= 10) return 10 + k;
       if (k <= 14) return 20 + (k % 2 ? 0.01 : 0);
@@ -77,13 +78,14 @@ describe("transit calendar", () => {
     };
     const found = findTransitIngresses({ start, end, natalLagna: "กันย์", natalPlanets: natal, positionsAt: rows });
     expect(found.retroAtStart).toEqual([]);
-    // Day 14 is the first of a held backward run; days 12–13 flipped. The
-    // forward turn (day 25) falls after the period and is not listed.
+    // The turn is dated at the extreme: day 13, the last at 20.01°; days 10–12
+    // sit within 3′ of it (มนท์). The low on day 24 is the forward turn.
     expect(found.motions.map((m) => [m.kind, m.day.toISOString().slice(0, 10), m.stillFrom?.toISOString().slice(0, 10)])).toEqual([
-      ["พักร์", "2026-12-21", "2026-12-19"],
+      ["พักร์", "2026-12-20", "2026-12-17"],
+      ["เดินหน้า", "2026-12-31", undefined],
     ]);
     const text = formatTransitCalendarForPrompt(found, { label: "เดือนนี้" }).join("\n");
-    expect(text).toContain("21 ธ.ค. 2569: อังคารจร มนท์ตั้งแต่ 19 ธ.ค. 2569 แล้วเริ่มพักร์ (ถอยหลัง) ในราศีเมษ");
+    expect(text).toContain("20 ธ.ค. 2569: อังคารจร มนท์ตั้งแต่ 17 ธ.ค. 2569 แล้วเริ่มพักร์ (ถอยหลัง) ในราศีเมษ");
   });
 
   it("says when a planet is already retrograde on the first day", () => {
@@ -97,5 +99,26 @@ describe("transit calendar", () => {
     expect(text).toContain("ต้นช่วง: เสาร์จร กำลังพักร์อยู่ในราศีมีน");
     // The reading of พักร์ comes with it, and never as "always bad".
     expect(text).toContain("ตำราถือว่าดาวพักร์มีกำลังมาก");
+  });
+});
+
+describe("turns of a slow planet against the Thai almanac", () => {
+  it("dates มฤตยู turning back where the almanac does, not a month late", () => {
+    // Real engine positions: Uranus steps 0 or 1′ a day around its station.
+    // astro.meemodel.com marks พ from 29 Sep 2025; it peaks at 14°12′ that week.
+    const found = findTransitIngresses({
+      start: new Date(Date.UTC(2025, 8, 1, 2)),
+      end: new Date(Date.UTC(2025, 10, 30, 2)),
+      natalLagna: "เมษ",
+      natalPlanets: [],
+      positionsAt: (at) => {
+        const b = new Date(at.getTime() + 7 * 3_600_000);
+        return computeNatalChartFormula({ country: "TH", province: "กรุงเทพมหานคร", district: "", day: b.getUTCDate(), month: b.getUTCMonth() + 1, year: b.getUTCFullYear(), time: "09:00" }).planets;
+      },
+    });
+    const uranus = found.motions.find((m) => m.planet === "มฤตยู" && m.kind === "พักร์");
+    expect(uranus).toBeDefined();
+    const gapDays = Math.abs(uranus!.day.getTime() - Date.UTC(2025, 8, 29, 2)) / 86_400_000;
+    expect(gapDays).toBeLessThanOrEqual(2);
   });
 });
