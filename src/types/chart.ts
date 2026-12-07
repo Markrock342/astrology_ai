@@ -105,5 +105,7 @@ export const CHART_EVIDENCE_VERSION = 5;
  * v9 (2026-12-07) rebuilds births in two windows: 00:00–00:17 Thai time (the
  * table row was taken by the Thai date, not the UTC+06:42 one) and the minutes
  * around each เถลิงศก (the epoch was a revolution off; classicalSuriyayat.ts).
+ * v10 (2026-12-07) rebuilds for planets on table days: they now come from the
+ * classical method at the birth minute, not the table's sign (pipeline.ts).
  */
-export const FORMULA_LAGNA_METHOD = "antonathi-saman-v9";
+export const FORMULA_LAGNA_METHOD = "antonathi-saman-v10";

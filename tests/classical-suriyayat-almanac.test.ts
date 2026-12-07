@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeNatalChartFormula } from "@/server/horoscope/engine/compute-chart";
 import { classicalSuriyayatAt } from "@/server/horoscope/engine/newhora/formulas/classicalSuriyayat";
+import { classicalPlanetRows } from "@/server/horoscope/engine/newhora/formulas/classicalPlanetRows";
 
 const BANGKOK = { country: "TH", province: "กรุงเทพมหานคร", district: "" } as const;
 const moonAt = (day: number, month: number, year: number, time: string) =>
@@ -37,6 +38,29 @@ describe("classical Suriyayat against the Thai almanac", () => {
     for (let min = 22 * 60; min <= 24 * 60; min += 2) {
       const at = new Date(Date.UTC(1960, 3, 15, 0, min) - (6 * 60 + 42) * 60_000);
       expect(classicalSuriyayatAt(at).อังคาร / 60).toBeCloseTo(316.5, 0);
+    }
+  });
+
+  it("gives the method's sign and degree at the birth minute on table days", () => {
+    // ศุกร์ dips into สิงห์ for a few hours on 4 Aug 1943 between two
+    // midnights in กันย์; the table's sign used to win and the degree was lost.
+    const venus = computeNatalChartFormula({ ...BANGKOK, day: 4, month: 8, year: 1943, time: "09:00" } as never).planets.find((p) => p.planet === "ศุกร์")!;
+    expect(venus.siderealSign).toBe("สิงห์");
+    expect(venus.degreeInSign).toBeTypeOf("number");
+    // Every day of 2026 at three clock times: chart = method, degree present.
+    const bare = (s: string) => s.replace(/์/g, "");
+    for (let t = Date.UTC(2026, 0, 1); t < Date.UTC(2027, 0, 1); t += 86_400_000) {
+      const d = new Date(t);
+      for (const [h, m] of [[0, 5], [9, 0], [23, 50]] as const) {
+        const time = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+        const chart = computeNatalChartFormula({ ...BANGKOK, day: d.getUTCDate(), month: d.getUTCMonth() + 1, year: d.getUTCFullYear(), time } as never).planets;
+        const truth = classicalPlanetRows(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h, m) - 7 * 3_600_000));
+        for (const r of truth) {
+          const ours = chart.find((p) => p.planet === r.planet)!;
+          expect(bare(ours.siderealSign)).toBe(bare(r.siderealSign));
+          expect(ours.degreeInSign).toBeTypeOf("number");
+        }
+      }
     }
   });
 });

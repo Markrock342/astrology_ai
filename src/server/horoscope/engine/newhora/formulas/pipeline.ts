@@ -2,7 +2,6 @@
  * คำนวณครบวงจร: ปฏิทินร้อยปี → แคช (async) → สูตร (ลัคนาอันโตนาทีสามัญ + ลาหิรี + ทักษา)
  */
 
-import { MakeTime } from 'astronomy-engine'
 import type { BirthInput, PlanetSignRow } from '../types/astrology'
 import type { PlaceCoords } from '../data/placeCoordinates'
 import { PLANETS } from '../data/astrologyConstants'
@@ -84,111 +83,36 @@ export function mergeVerifiedFormulaDegrees(
   })
 }
 
-/**
- * The 100-year table gives each day's signs at its END (24:00). A planet that
- * changed sign during the birth day — the Moon does every two days or so —
- * carries its new sign for a birth before the change. Where the previous day's
- * row differs, the position computed for the birth moment decides the side;
- * found by checking 20 production charts against myhora (Moon กันย์ at 09:16
- * on 10 Aug 2006 was read as ตุลย์).
- */
-/**
- * The table's rows sit at 24:00 UTC+06:42, so the day a planet changes sign
- * runs from the previous row to this one; its middle is 12:00 of that clock.
- */
-function tableDayMidpointUt(input: BirthInput): number {
-  const ms = Date.UTC(input.year, input.month - 1, input.day, 12, 0) - (6 * 60 + 42) * 60_000
-  return MakeTime(new Date(ms)).ut
-}
-
-// Mercury … Saturn joined 2026-10-04 with the fitted Suriyayat correction:
-// on 59 sign-change days checked against astro.meemodel.com, position got
-// 50 right, the midday split 42.
-const JUDGED_BY_POSITION = new Set(['อาทิตย์', 'จันทร์', 'ราหู', 'เกตุ', 'พุธ', 'ศุกร์', 'อังคาร', 'พฤหัสบดี', 'เสาร์', 'มฤตยู'])
-
-
-function settleSignChangesOnTheDay(
-  lookup: NonNullable<ReturnType<typeof lookupSuryayatSync>>,
-  formulaRows: PlanetSignRow[],
-  birthUt: number,
-  midpointUt: number,
-): typeof lookup.signs {
-  const prev = lookup.previousDay
-  const out = { ...lookup.signs }
-  // The table spells กุมภ์, the formula กุมภ — compare without the mark and
-  // keep the table's spelling.
-  const bare = (sign: string) => sign.replace(/์/g, '')
-  // A pinned reference chart is myhora's own answer for that moment: as is.
-  if (lookup.source === 'reference') return lookup.signs
-  if (!prev) {
-    // The table's first day (1 Jan 1941) has no row before it to tell whether
-    // a sign changed that day; the birth-moment position of the planets that
-    // match myhora decides alone. Its Moon used to take the end-of-day sign.
-    for (const planet of JUDGED_BY_POSITION) {
-      const now = formulaRows.find((r) => r.planet === planet)?.siderealSign
-      const today = lookup.signs[planet]
-      if (now && today && bare(now) !== bare(today)) out[planet] = bare(now) === 'กุมภ' ? 'กุมภ์' : now
-    }
-    return out
-  }
-  for (const planet of PLANETS) {
-    const today = lookup.signs[planet]
-    const before = prev[planet]
-    if (!today || !before || today === before) continue
-    if (JUDGED_BY_POSITION.has(planet)) {
-      // Sun and Moon are on myhora's ephemeris (antonathiSamrap.ts), Rahu and
-      // Thai Ketu match it (siderealPlanets.ts), Mercury … Saturn carry the
-      // fitted correction (suriyayatPlanets.ts). Their birth-moment position
-      // decides.
-      const now = formulaRows.find((r) => r.planet === planet)?.siderealSign
-      if (now && bare(now) === bare(before)) out[planet] = before
-    } else if (birthUt < midpointUt) {
-      // Every planet now has a Suriyayat position; kept for a planet added
-      // without one. Not knowing the hour of the change, split the day.
-      out[planet] = before
-    }
-  }
-  return out
-}
-
-/**
- * The table's row for day D runs from 00:00 to 24:00 UTC+06:42, so 00:00–00:17
- * Thai time still belongs to the day before. Looked up by the Thai date, a
- * planet that changed sign in those minutes took the new sign while its
- * computed degree was still in the old one, and the degree was dropped: the
- * Moon read กุมภ์ with no degree from 00:00 on 11 Jan 2027 while the Thai
- * almanac has it entering at 00:18 (astro.meemodel.com, Dec 2026).
- */
-function tableDayInput(input: BirthInput, place: PlaceCoords): BirthInput {
-  const lmt = new Date(birthAstroTime(input, place).date.getTime() + (6 * 60 + 42) * 60_000)
-  return { ...input, year: lmt.getUTCFullYear(), month: lmt.getUTCMonth() + 1, day: lmt.getUTCDate() }
-}
+/** The table spells กุมภ์; keep that spelling for charts in its range. */
+const tableSpelling = (sign: string) => (sign === 'กุมภ' ? 'กุมภ์' : sign)
 
 export function computeFullChartSync(
   input: BirthInput,
   place: PlaceCoords,
 ): PipelineResult {
-  let lookup = lookupSuryayatSync(input, place)
-  const tableDay = tableDayInput(input, place)
-  if (lookup?.source === 'year' && tableDay.day !== input.day) lookup = lookupSuryayatSync(tableDay, place)
+  const lookup = lookupSuryayatSync(input, place)
   if (lookup) {
     const formula = fromFormulaPipeline(input, place)
-    const settled = settleSignChangesOnTheDay(
-      lookup,
-      formula.planets,
-      birthAstroTime(input, place).ut,
-      tableDayMidpointUt(tableDay),
-    )
-    const suryayatRows = signsToRows(settled)
+    // A pinned reference chart is myhora's own answer for that moment: its
+    // signs as they are, with degrees only where the formula agrees. Every
+    // other day the classical method reproduces the table's rows (all 36,525
+    // at 24:00 UTC+06:42), and computes the birth minute itself. Taking the
+    // table's sign and deciding change days by rule left 37 of 146,092 sampled
+    // charts with a sign the method does not give at that minute and no degree
+    // (midnight edges, and stations where the arithmetic dips across a sign
+    // boundary for a few hours: ศุกร์ สิงห์ at 09:00 on 4 Aug 1943).
+    const planets =
+      lookup.source === 'reference'
+        ? mergeVerifiedFormulaDegrees(signsToRows(lookup.signs), formula.planets)
+        : formula.planets.map((row) => ({ ...row, siderealSign: tableSpelling(row.siderealSign) }))
     // The 100-year table carries planet signs for most days but a lagna for
     // few of them. The fallback here used to be a hard-coded 'เมษ', so every
     // birth on such a day got an Aries ascendant whatever the time — and every
     // house in the reading was counted from it. The antonathi formula computes
     // the real one from sunrise and birth time; use it.
     const lagna = lookupLagnaSync(input, place) ?? formula.lagna
-    const verifiedFormulaRows = formula.planets
     return {
-      planets: mergeVerifiedFormulaDegrees(suryayatRows, verifiedFormulaRows),
+      planets,
       lagna,
       lagnaDegreeInSign:
         formula.lagna === lagna ? formula.lagnaDegreeInSign : undefined,
