@@ -25,7 +25,9 @@ describe("transit calendar", () => {
     expect(found.events.map((e) => e.planet)).toEqual(["ศุกร์"]);
     const lines = formatTransitCalendarForPrompt(found, { label: "เดือนนี้", focusHouses: [3] });
     expect(lines[0]).toContain("[transit_calendar]");
-    expect(lines[1]).toContain("19 ธ.ค. 2569: ศุกร์จร ย้าย ตุลย์ → พิจิก เข้าภพสหัชชะ");
+    // The fixture rounds to whole days, so the sign flips at 21:00 Bangkok
+    // (half a day before the 09:00 sample) — found by halving, not the sample.
+    expect(lines[1]).toContain("18 ธ.ค. 2569 ราว 21:00 น.: ศุกร์จร ย้าย ตุลย์ → พิจิก เข้าภพสหัชชะ");
     expect(lines[1]).toContain("(ภพของเรื่องที่ถาม)");
   });
 
@@ -35,12 +37,15 @@ describe("transit calendar", () => {
     const moon = found.events.filter((e) => e.planet === "จันทร์");
     expect(moon.length).toBeGreaterThan(0);
     expect(moon.every((e) => e.to === "พฤษภ" && e.natalHouse === 9)).toBe(true);
-    // In พฤษภ for days 2–3 of each 4-day cycle: it leaves the day after.
+    // In พฤษภ for days 2–3 of each 4-day cycle, crossing at 21:00 Bangkok.
     expect(moon[0]!.day.toISOString().slice(0, 10)).toBe("2026-12-09");
-    expect(moon[0]!.until?.toISOString().slice(0, 10)).toBe("2026-12-10");
     const lines = formatTransitCalendarForPrompt(found, { label: "เดือนนี้", focusHouses: [9] });
     expect(lines[0]).toContain("จันทร์จรย้ายทุก 2–3 วัน");
-    expect(lines.join("\n")).toContain("9 ธ.ค. 2569: จันทร์จร ย้าย เมษ → พฤษภ (อยู่ถึง 10 ธ.ค. 2569) เข้าภพศุภะ");
+    expect(lines.join("\n")).toContain(
+      "8 ธ.ค. 2569 ราว 21:00 น.: จันทร์จร ย้าย เมษ → พฤษภ (อยู่ถึง 10 ธ.ค. 2569 ราว 21:00 น.) เข้าภพศุภะ",
+    );
+    // Nothing after the end of the period, though the walk samples past it.
+    expect(found.events.every((e) => e.at.getTime() <= end.getTime())).toBe(true);
   });
 
   it("keeps the Moon in a short window and says so when nothing moves", () => {

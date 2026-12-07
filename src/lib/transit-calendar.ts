@@ -14,14 +14,17 @@ import { normalizeSignName, SIGNS } from "@/lib/chart-theme";
  */
 
 export type TransitIngress = {
+  /** The 09:00 sample that first found it in the new sign. */
   day: Date;
+  /** When it crossed, to a few minutes, between that sample and the one before. */
+  at: Date;
   planet: string;
   from: string;
   to: string;
   natalHouse: number;
   natalHouseName: string | null;
   contacts: string[];
-  /** The Moon only: the last day it is still in that sign. */
+  /** The Moon only: when it leaves that sign again. */
   until?: Date;
 };
 
@@ -95,6 +98,18 @@ export function findTransitIngresses(input: {
   const focus = new Set(input.focusHouses ?? []);
   const moonInFocus = !withMoon && span <= MOON_FOCUS_MAX_SPAN_DAYS && focus.size > 0;
   const signOf = (rows: PlanetSignRow[]) => new Map(rows.map((r) => [r.planet, r.siderealSign]));
+  // Halve the day before the sample until the step is a few minutes (2^9).
+  const crossing = (planet: string, from: string, day: Date) => {
+    let lo = day.getTime() - DAY_MS;
+    let hi = day.getTime();
+    for (let i = 0; i < 9; i++) {
+      const mid = Math.round((lo + hi) / 2);
+      const sign = input.positionsAt(new Date(mid)).find((r) => r.planet === planet)?.siderealSign;
+      if (sign === from) lo = mid;
+      else hi = mid;
+    }
+    return new Date(hi);
+  };
   let prev = signOf(positionsAt(input.start));
   const events: TransitIngress[] = [];
   for (let k = 1; k <= span; k++) {
@@ -110,6 +125,7 @@ export function findTransitIngresses(input: {
       for (const link of links) {
         events.push({
           day,
+          at: crossing(link.transitPlanet, prev.get(link.transitPlanet)!, day),
           planet: link.transitPlanet,
           from: prev.get(link.transitPlanet)!,
           to: link.transitSign,
@@ -126,9 +142,12 @@ export function findTransitIngresses(input: {
   const moon = events.filter((e) => e.planet === "จันทร์");
   moon.forEach((e, i) => {
     const next = moon[i + 1];
-    if (next) e.until = new Date(next.day.getTime() - DAY_MS);
+    if (next) e.until = next.at;
   });
-  const kept = moonInFocus ? events.filter((e) => e.planet !== "จันทร์" || focus.has(e.natalHouse)) : events;
+  // The last sample can pass the end of the period; its crossings may too.
+  const kept = events.filter(
+    (e) => e.at.getTime() <= input.end.getTime() && (!moonInFocus || e.planet !== "จันทร์" || focus.has(e.natalHouse)),
+  );
   const { motions, retroAtStart } = findMotionChanges({ start: input.start, span, at });
   return { events: kept, motions, retroAtStart, days: span };
 }
@@ -239,13 +258,19 @@ const RETROGRADE_DOCTRINE = [
   "- ตัวอย่างจากตำรา: พุธพักร์หรือมนท์ เรื่องติดต่อสื่อสารและเอกสารอาจไม่ดีเท่าที่ควร",
 ];
 
+/** Bangkok clock, to five minutes: the method is not finer than that. */
+function clock(at: Date): string {
+  const b = new Date(Math.round(at.getTime() / 300_000) * 300_000 + 7 * 3_600_000);
+  return `${String(b.getUTCHours()).padStart(2, "0")}:${String(b.getUTCMinutes()).padStart(2, "0")}`;
+}
+
 function formatIngresses(
   found: TransitPeriod,
   opts: { label: string; focusHouses?: number[] },
 ): string[] {
   const focus = new Set(opts.focusHouses ?? []);
   const head =
-    `[transit_calendar] ระบบเดินดาวจรทีละวันตลอดช่วง ${opts.label} (${found.days} วัน คำนวณ 09:00 น. ทุกวัน) ` +
+    `[transit_calendar] ระบบเดินดาวจรทีละวันตลอดช่วง ${opts.label} (${found.days} วัน ไล่ทุกวันแล้วหาเวลาย้ายราศีเป็นนาที เวลาไทย) ` +
     "วันที่ดาวจรย้ายราศีมีดังนี้ วันอื่นที่ไม่อยู่ในรายการดาวอยู่ราศีเดิมต่อเนื่อง" +
     (found.days > MOON_MAX_SPAN_DAYS && found.events.some((e) => e.planet === "จันทร์")
       ? " (จันทร์จรย้ายทุก 2–3 วัน จึงแสดงเฉพาะวันที่เข้าภพของเรื่องที่ถาม):"
@@ -264,8 +289,8 @@ function formatIngresses(
   for (const e of events) {
     const where = e.natalHouseName ? ` เข้าภพ${e.natalHouseName}ของพื้นดวง${focus.has(e.natalHouse) ? " (ภพของเรื่องที่ถาม)" : ""}` : "";
     const contacts = e.contacts.length ? ` · ${e.contacts.join(" · ")}` : "";
-    const stay = e.until ? ` (อยู่ถึง ${thaiDayLabel(e.until)})` : "";
-    lines.push(`- ${thaiDayLabel(e.day)}: ${e.planet}จร ย้าย ${e.from} → ${e.to}${stay}${where}${contacts}`);
+    const stay = e.until ? ` (อยู่ถึง ${thaiDayLabel(e.until)} ราว ${clock(e.until)} น.)` : "";
+    lines.push(`- ${thaiDayLabel(e.at)} ราว ${clock(e.at)} น.: ${e.planet}จร ย้าย ${e.from} → ${e.to}${stay}${where}${contacts}`);
   }
   if (events.length < found.events.length) {
     lines.push(`- (ตัดดาวเร็วออก ${found.events.length - events.length} รายการ เพราะช่วงยาว)`);

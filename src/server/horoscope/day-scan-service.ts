@@ -121,8 +121,11 @@ export function buildTransitCalendarPrompt(input: {
   const birth = input.natal.input;
   const place = { country: birth.country, province: birth.province, district: birth.district };
   const bkk = (d: Date) => new Date(d.getTime() + 7 * 3_600_000);
+  // Walk at 09:00 Bangkok each day; the crossings are found between samples.
+  const s = bkk(input.start);
+  const start = new Date(Date.UTC(s.getUTCFullYear(), s.getUTCMonth(), s.getUTCDate(), 2));
   const found = findTransitIngresses({
-    start: input.start,
+    start,
     end: input.end,
     natalLagna: input.birthTimeKnown === false ? null : (input.natal.chart?.lagna ?? input.natal.meta.lagna),
     natalPlanets: input.natal.planets,
@@ -133,7 +136,7 @@ export function buildTransitCalendarPrompt(input: {
         day: bkk(at).getUTCDate(),
         month: bkk(at).getUTCMonth() + 1,
         year: bkk(at).getUTCFullYear(),
-        time: "09:00",
+        time: `${String(bkk(at).getUTCHours()).padStart(2, "0")}:${String(bkk(at).getUTCMinutes()).padStart(2, "0")}`,
       }).planets,
   });
   if (!found.days) return null;
