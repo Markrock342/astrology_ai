@@ -90,16 +90,6 @@ export function civilJulianDay(year: number, month: number, day: number): number
   return Math.floor(y * 365.25) + Math.floor(m * 30.6) + day + 1720997 - century + Math.floor(century / 4);
 }
 
-/** The year's เถลิงศก day and its time of day (Eade, Appendix A, A1). */
-function thaloengSokReference(chulaSakarat: number): { horakhun: number; fractionalDaySeconds: number } {
-  const horakhun = Math.floor((292207 * chulaSakarat + 373) / 800) + 1;
-  const equationUnits =
-    chulaSakarat * 207 +
-    800 * (Math.trunc((chulaSakarat + 38) / 100) - Math.trunc((chulaSakarat + 2) / 4) - Math.trunc((chulaSakarat + 238) / 400)) -
-    4427;
-  return { horakhun, fractionalDaySeconds: equationUnits % 800 === 0 ? 0 : (equationUnits % 800) * 108 };
-}
-
 /**
  * Planet longitudes (arcminutes) for a civil date and local clock time, the
  * way the classical method reckons them.
@@ -112,16 +102,10 @@ export function classicalSuriyayatLongitudes(input: {
   minute: number;
 }): Record<ClassicalPlanet, number> {
   const { yearCe, month, day, hour, minute } = input;
-  const yearBe = yearCe + 543;
   const julianDayNumber = civilJulianDay(yearCe, month, day);
   const horakhun = julianDayNumber - 1954167;
   const hours = hour + minute / 60;
   const timeMinutes = hour * 60 + minute;
-  const cs = yearBe - 1181;
-  const thaloeng = thaloengSokReference(cs);
-  const civilSeconds = timeMinutes * 60;
-  const chulaSakarat =
-    horakhun < thaloeng.horakhun || (horakhun === thaloeng.horakhun && civilSeconds <= thaloeng.fractionalDaySeconds) ? cs - 1 : cs;
   // 800 solar units a day; keep the numerator integral.
   const solarUnits = Math.floor((timeMinutes * 5) / 9);
   const solarCycleUnits = modulo((horakhun - 1) * 800 + solarUnits - 373, 292207);
@@ -132,7 +116,16 @@ export function classicalSuriyayatLongitudes(input: {
     21600,
   );
   const meanRavi = modulo(meanSun - 23, 21600);
-  const epoch = (chulaSakarat - (solarCycleUnits >= 364 ? 610 : 611)) * 21600 + meanRavi;
+  // The epoch counts whole revolutions of meanRavi. The year used to come
+  // from the civil เถลิงศก moment (Eade, Appendix A, A1) and meanRavi's wrap
+  // from a fixed 364 units, but meanRavi wraps where its own arithmetic says
+  // (357 units in 1943). Between those moments the epoch was a revolution
+  // off: Mars jumped กุมภ์ → มิถุน for 8 minutes on 15 Apr 1960, and every
+  // year 1941–2040 had such a window. Count the year by the mean Sun and
+  // place meanRavi in it by how far the year has run.
+  const meanYear = Math.floor(((horakhun - 1) * 800 + solarUnits - 373) / 292207);
+  const wraps = Math.round(((solarCycleUnits * 21600) / 292207 - meanRavi) / 21600);
+  const epoch = (meanYear - 610 + wraps) * 21600 + meanRavi;
   const sun = luminary(meanSun, meanSun - 4800, SUN_TABLE);
   const lunarUnits = Math.trunc((hours * 703) / 24);
   const lunarCycle = modulo((horakhun - 1) * 703 + 650 + lunarUnits, 20760);

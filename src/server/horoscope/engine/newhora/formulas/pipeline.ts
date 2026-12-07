@@ -151,18 +151,33 @@ function settleSignChangesOnTheDay(
   return out
 }
 
+/**
+ * The table's row for day D runs from 00:00 to 24:00 UTC+06:42, so 00:00–00:17
+ * Thai time still belongs to the day before. Looked up by the Thai date, a
+ * planet that changed sign in those minutes took the new sign while its
+ * computed degree was still in the old one, and the degree was dropped: the
+ * Moon read กุมภ์ with no degree from 00:00 on 11 Jan 2027 while the Thai
+ * almanac has it entering at 00:18 (astro.meemodel.com, Dec 2026).
+ */
+function tableDayInput(input: BirthInput, place: PlaceCoords): BirthInput {
+  const lmt = new Date(birthAstroTime(input, place).date.getTime() + (6 * 60 + 42) * 60_000)
+  return { ...input, year: lmt.getUTCFullYear(), month: lmt.getUTCMonth() + 1, day: lmt.getUTCDate() }
+}
+
 export function computeFullChartSync(
   input: BirthInput,
   place: PlaceCoords,
 ): PipelineResult {
-  const lookup = lookupSuryayatSync(input, place)
+  let lookup = lookupSuryayatSync(input, place)
+  const tableDay = tableDayInput(input, place)
+  if (lookup?.source === 'year' && tableDay.day !== input.day) lookup = lookupSuryayatSync(tableDay, place)
   if (lookup) {
     const formula = fromFormulaPipeline(input, place)
     const settled = settleSignChangesOnTheDay(
       lookup,
       formula.planets,
       birthAstroTime(input, place).ut,
-      tableDayMidpointUt(input),
+      tableDayMidpointUt(tableDay),
     )
     const suryayatRows = signsToRows(settled)
     // The 100-year table carries planet signs for most days but a lagna for

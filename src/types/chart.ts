@@ -102,5 +102,8 @@ export const CHART_EVIDENCE_VERSION = 5;
  * v8 (2026-12-07) rebuilds for every planet: all ten now come from the
  * classical Suriyayat method (classicalSuriyayat.ts), which matches the
  * 100-year table on every day and myhora's degrees to the arcminute.
+ * v9 (2026-12-07) rebuilds births in two windows: 00:00–00:17 Thai time (the
+ * table row was taken by the Thai date, not the UTC+06:42 one) and the minutes
+ * around each เถลิงศก (the epoch was a revolution off; classicalSuriyayat.ts).
  */
-export const FORMULA_LAGNA_METHOD = "antonathi-saman-v8";
+export const FORMULA_LAGNA_METHOD = "antonathi-saman-v9";
