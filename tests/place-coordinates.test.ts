@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DISTRICTS } from "@/data/thailand-geo";
+import { DISTRICTS, PROVINCES } from "@/data/thailand-geo";
 import { resolvePlaceCoords } from "@/server/horoscope/engine/newhora/data/placeCoordinates";
 
 describe("resolvePlaceCoords", () => {
@@ -24,6 +24,28 @@ describe("resolvePlaceCoords", () => {
       }
     }
     expect(missing).toEqual([]);
+  });
+
+  it("casts every province for itself, not for Bangkok", () => {
+    // พะเยา had no entry; a birth there with no district was cast for Bangkok.
+    const bangkok = resolvePlaceCoords("ไทย", "กรุงเทพมหานคร", "");
+    const onBangkok = PROVINCES.filter((p) => p !== "กรุงเทพมหานคร")
+      .filter((p) => {
+        const place = resolvePlaceCoords("ไทย", p, "");
+        return place.lat === bangkok.lat && place.lon === bangkok.lon;
+      });
+    expect(onBangkok).toEqual([]);
+  });
+
+  it("puts each capital district beside its province centre", () => {
+    // เมืองสุรินทร์ read 104.49°E (a degree east); the city is at 103.49°E.
+    const far: string[] = [];
+    for (const province of PROVINCES) {
+      const capital = resolvePlaceCoords("ไทย", province, `เมือง${province}`);
+      const centre = resolvePlaceCoords("ไทย", province, "");
+      if (Math.hypot(capital.lat - centre.lat, capital.lon - centre.lon) > 0.15) far.push(province);
+    }
+    expect(far).toEqual([]);
   });
 
   it("keeps the hand-checked Bangkok entries", () => {

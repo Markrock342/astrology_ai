@@ -12,6 +12,13 @@
  * local-time adjustment — that page runs without it.
  * The Sun is taken at birth, as myhora's dial does, and moved onto the
  * Suriyayat ephemeris first (see suriyayatSunLongitude).
+ *
+ * astro.meemodel.com's chart is another school, not a check on this one: it
+ * walks the same table from the Sun at 06:00 of the civil date, for the clock
+ * since a fixed 06:00 plus 4 minutes per degree east of Bangkok (≈100.53°E),
+ * with no sunrise and no latitude. That fits its lagna to ~1′ on 80 exact-
+ * coordinate charts (2026-12-07), and differs from ours by a median ~5.5°
+ * (one chart in five changes sign), most where sunrise is far from 06:00.
  */
 
 import { Body, Observer, SearchRiseSet, type AstroTime } from 'astronomy-engine'

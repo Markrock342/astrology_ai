@@ -110,6 +110,8 @@ const THAI_PROVINCE_DEFAULTS: Record<string, PlaceCoords> = {
   ปราจีนบุรี: { lat: 14.0508, lon: 101.372, utcOffsetMinutes: THAILAND_UTC },
   ปัตตานี: { lat: 6.868, lon: 101.25, utcOffsetMinutes: THAILAND_UTC },
   พระนครศรีอยุธยา: { lat: 14.3532, lon: 100.569, utcOffsetMinutes: THAILAND_UTC },
+  // Missing until 2026-12-07: a birth in พะเยา with no district was cast for Bangkok.
+  พะเยา: { lat: 19.1917, lon: 99.8783, utcOffsetMinutes: THAILAND_UTC },
   พังงา: { lat: 8.450, lon: 98.525, utcOffsetMinutes: THAILAND_UTC },
   พัทลุง: { lat: 7.6167, lon: 100.0833, utcOffsetMinutes: THAILAND_UTC },
   พิจิตร: { lat: 16.4429, lon: 100.3488, utcOffsetMinutes: THAILAND_UTC },

@@ -107,5 +107,8 @@ export const CHART_EVIDENCE_VERSION = 5;
  * around each เถลิงศก (the epoch was a revolution off; classicalSuriyayat.ts).
  * v10 (2026-12-07) rebuilds for planets on table days: they now come from the
  * classical method at the birth minute, not the table's sign (pipeline.ts).
+ * v11 (2026-12-07) rebuilds for two birthplaces: เมืองสุรินทร์ sat a degree of
+ * longitude east (104.49° for 103.49°), and พะเยา without a district was cast
+ * for Bangkok — both moved sunrise, so the lagna.
  */
-export const FORMULA_LAGNA_METHOD = "antonathi-saman-v10";
+export const FORMULA_LAGNA_METHOD = "antonathi-saman-v11";
