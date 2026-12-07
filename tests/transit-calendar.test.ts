@@ -41,6 +41,7 @@ describe("transit calendar", () => {
     expect(week.events.length).toBeGreaterThan(0);
     const still = formatTransitCalendarForPrompt({ events: [], motions: [], retroAtStart: [], days: 24 }, { label: "เดือนนี้" });
     expect(still[1]).toContain("ไม่มีดาวจรดวงใดย้ายราศี");
+    expect(still.join("\n")).not.toContain("หลักตีความทิศเดิน");
   });
 
   it("dates a turn backward and forward, and the flipping days before it as มนท์", () => {
@@ -73,6 +74,9 @@ describe("transit calendar", () => {
     };
     const found = findTransitIngresses({ start, end, natalLagna: "กันย์", natalPlanets: natal, positionsAt: rows });
     expect(found.retroAtStart).toEqual([{ planet: "เสาร์", sign: "มีน", since: null }]);
-    expect(formatTransitCalendarForPrompt(found, { label: "เดือนนี้" }).join("\n")).toContain("ต้นช่วง: เสาร์จร กำลังพักร์อยู่ในราศีมีน");
+    const text = formatTransitCalendarForPrompt(found, { label: "เดือนนี้" }).join("\n");
+    expect(text).toContain("ต้นช่วง: เสาร์จร กำลังพักร์อยู่ในราศีมีน");
+    // The reading of พักร์ comes with it, and never as "always bad".
+    expect(text).toContain("ตำราถือว่าดาวพักร์มีกำลังมาก");
   });
 });

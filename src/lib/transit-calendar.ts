@@ -24,14 +24,14 @@ export type TransitIngress = {
 };
 
 /**
- * A planet turning back (พักร์) or forward again (เสริด). Words as the
- * Royal Institute dictionary has them (th.wiktionary "พักร"): a planet seen
- * moving three ways — เสริด ไปข้างหน้า, พักร ถอยหลัง, มน อยู่กับที่.
+ * A planet turning back (พักร์) or forward again. A forward turn is not
+ * called เสริด here: th.wikipedia has เสริด as "เดินเร็วกว่าปกติ", and a
+ * planet just out of พักร์ is at its slowest.
  */
 export type TransitMotionChange = {
   day: Date;
   planet: string;
-  kind: "พักร์" | "เสริด";
+  kind: "พักร์" | "เดินหน้า";
   sign: string;
   /** First of the days it stood nearly still (มนท์) before turning, if any. */
   stillFrom: Date | null;
@@ -164,7 +164,7 @@ function findMotionChanges(input: {
       motions.push({
         day: dayOf(next.from),
         planet,
-        kind: next.dir < 0 ? "พักร์" : "เสริด",
+        kind: next.dir < 0 ? "พักร์" : "เดินหน้า",
         sign: signAt(next.from),
         stillFrom: next.from - prev.to > 1 ? dayOf(Math.max(prev.to + 1, 0)) : null,
       });
@@ -190,18 +190,35 @@ function formatMotions(found: TransitPeriod): string[] {
   if (!found.motions.length && !found.retroAtStart.length) {
     return ["- ทิศเดินของดาว: ไม่มีดาวจรดวงใดเริ่มหรือพ้นพักร์ในช่วงนี้ และไม่มีดาวที่กำลังพักร์อยู่"];
   }
-  const lines = ["ทิศเดินของดาวจร (พักร์ = เดินถอยหลัง · มนท์ = เกือบหยุดนิ่ง · เสริด = เดินหน้า):"];
+  const lines = ["ทิศเดินของดาวจร (พักร์ = เดินถอยหลัง · มนท์ = เดินช้าจนเกือบหยุดนิ่งก่อนกลับทิศ):"];
   for (const r of found.retroAtStart) {
     lines.push(`- ต้นช่วง: ${r.planet}จร กำลังพักร์อยู่ในราศี${r.sign}${r.since ? ` (เริ่มพักร์ ${thaiDayLabel(r.since)})` : ""}`);
   }
   for (const m of found.motions) {
     const still = m.stillFrom ? `มนท์ตั้งแต่ ${thaiDayLabel(m.stillFrom)} แล้ว` : "";
     lines.push(
-      `- ${thaiDayLabel(m.day)}: ${m.planet}จร ${still}${m.kind === "พักร์" ? "เริ่มพักร์ (ถอยหลัง)" : "พ้นพักร์ กลับเดินหน้า (เสริด)"} ในราศี${m.sign}`,
+      `- ${thaiDayLabel(m.day)}: ${m.planet}จร ${still}${m.kind === "พักร์" ? "เริ่มพักร์ (ถอยหลัง)" : "พ้นพักร์ กลับเดินหน้า"} ในราศี${m.sign}`,
     );
   }
+  lines.push(...RETROGRADE_DOCTRINE);
   return lines;
 }
+
+/**
+ * How the Thai texts read these, for when a turn falls in the period. Only
+ * what the sources say: th.wikipedia "โหราศาสตร์ไทย" (พักร ทำให้ผลที่จะได้
+ * ล่าช้า ไม่เป็นผล), hippohoro.blogspot.com "ตอน วิกลคติ" (ไม่ต่อเนื่อง ไม่
+ * เด็ดขาด, มนท์ เชื่องช้า หน่วงถ่วง, พักร ทำให้ดาวมีกำลังมาก, read with the
+ * Sun; พุธ วิกลคติ → การติดต่อสื่อสาร), bangkokbiznews "เมื่อเสาร์โคจรวิปริต"
+ * (the turning point is the key point of a prediction). Fetched Dec 2026.
+ */
+const RETROGRADE_DOCTRINE = [
+  "หลักตีความทิศเดินตามตำราไทย (ใช้เมื่ออ้างดาวพักร์หรือมนท์ข้างบน):",
+  "- ดาวพักร์: ผลตามความหมายของดาวนั้นมาช้า ไม่ต่อเนื่อง ไม่เด็ดขาด ไม่แน่นอน แต่ตำราถือว่าดาวพักร์มีกำลังมาก จึงเป็นเรื่องที่รู้สึกชัด ไม่ใช่ร้ายเสมอไป ดีร้ายยังขึ้นกับดาวนั้นและเรือนที่ครองในพื้นดวง",
+  "- ดาวมนท์ (ก่อนกลับทิศ): ผลเชื่องช้า หน่วงถ่วง ไม่ทันการ เรื่องที่รออาจยังไม่คืบ",
+  "- วันที่ดาวหยุดแล้วกลับทิศ (วิกลคติ) ตำราถือเป็นจุดสำคัญของการพยากรณ์ ให้ใช้วันนั้นเป็นหมุดเวลา",
+  "- ตัวอย่างจากตำรา: พุธพักร์หรือมนท์ เรื่องติดต่อสื่อสารและเอกสารอาจไม่ดีเท่าที่ควร",
+];
 
 function formatIngresses(
   found: TransitPeriod,
