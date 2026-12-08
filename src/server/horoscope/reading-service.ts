@@ -3,6 +3,8 @@ import { UNIFIED_CHAT_CATEGORY_SLUG } from "@/lib/question-scope";
 import { prisma } from "@/server/db";
 import { AppError } from "@/lib/errors";
 import { assertCanRequestReading } from "@/server/horoscope/access-policy";
+import { lagnaEdgeForChart, lagnaEdgeRule } from "@/server/horoscope/engine/lagna-edge";
+import { nearLagnaEdge } from "@/lib/lagna-edge-notice";
 import {
   assertWithinUsageLimits,
   releaseUsageReservation,
@@ -704,8 +706,13 @@ async function runReading(
   if (isChatSummaryRequest(question)) {
     systemPrompt = `${systemPrompt}\n\n${CHAT_SUMMARY_RULE}`;
   }
+  const lagnaEdge = profile.birthTimeKnown ? lagnaEdgeForChart(natalChart) : null;
   if (!profile.birthTimeKnown) {
     systemPrompt = `${systemPrompt}\n\n${UNKNOWN_TIME_RULE}`;
+  } else {
+    // A lagna minutes from the next sign hangs on the remembered birth time.
+    const edgeRule = lagnaEdgeRule(lagnaEdge);
+    if (edgeRule) systemPrompt = `${systemPrompt}\n\n${edgeRule}`;
   }
   if (companionText) {
     systemPrompt = `${systemPrompt}\n\n${COMPANION_RULE}`;
@@ -814,6 +821,10 @@ async function runReading(
       birthDisplay: natalChart.meta.birthDisplay ?? null,
       source: natalChart.meta.calculationSource ?? null,
       planets: tracePlanets(natalChart),
+      birthTimeKnown: profile.birthTimeKnown !== false,
+      // So a "ไม่ตรง" can be told apart: a lagna this near the next sign
+      // may simply be the wrong sign for the person's real birth time.
+      lagnaEdge: nearLagnaEdge(lagnaEdge),
     },
     transit: transitChart
       ? {

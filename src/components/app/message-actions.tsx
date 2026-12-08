@@ -91,7 +91,79 @@ export function MessageActions({
           onRetry={onRetry}
         />
       </div>
+      {showThumbs && feedback === "down" && messageId ? (
+        <FeedbackReason key={messageId} messageId={messageId} />
+      ) : null}
     </>
+  );
+}
+
+/**
+ * After "ไม่ตรง": what was off, in the person's words (optional). It lands
+ * on the admin's feedback page next to the answer — a thumb alone does not
+ * say whether the reading missed or the birth time was wrong.
+ */
+function FeedbackReason({ messageId }: { messageId: string }) {
+  const [text, setText] = useState("");
+  const [state, setState] = useState<"idle" | "sending" | "sent" | "error" | "closed">("idle");
+  const inputId = useId();
+  if (state === "closed") return null;
+  if (state === "sent") {
+    return <p className="basis-full pt-1 text-xs text-[var(--muted)]">ขอบคุณที่บอกเรา ทีมจะนำไปปรับคำทำนายให้ตรงขึ้น</p>;
+  }
+  const send = async () => {
+    const reason = text.trim();
+    if (!reason) return;
+    setState("sending");
+    try {
+      const res = await fetch(`/api/messages/${messageId}/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ value: "DOWN", reason }),
+      });
+      setState(res.ok ? "sent" : "error");
+    } catch {
+      setState("error");
+    }
+  };
+  return (
+    <form
+      aria-label="เหตุผลที่ไม่ตรง"
+      className="basis-full pt-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void send();
+      }}
+    >
+      <label htmlFor={inputId} className="text-xs text-[var(--muted)]">
+        ไม่ตรงตรงไหน? บอกเราสั้น ๆ ได้ (ไม่บังคับ)
+      </label>
+      <div className="mt-1 flex max-w-xl gap-2">
+        <input
+          id={inputId}
+          value={text}
+          maxLength={500}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="เช่น นิสัยไม่ใช่ หรือเรื่องงานไม่ตรงกับที่เป็นอยู่"
+          className="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-sm text-[var(--foreground)] placeholder:text-[var(--muted-2)] focus:border-[var(--primary)] focus:outline-none"
+        />
+        <button
+          type="submit"
+          disabled={!text.trim() || state === "sending"}
+          className="press-scale rounded-lg bg-[var(--primary-fill)] px-3 py-1.5 text-xs font-semibold text-[var(--primary-fill-foreground)] disabled:opacity-50"
+        >
+          {state === "sending" ? "กำลังส่ง…" : "ส่ง"}
+        </button>
+        <button
+          type="button"
+          onClick={() => setState("closed")}
+          className="rounded-lg px-2 text-xs text-[var(--muted-2)] hover:text-[var(--foreground)]"
+        >
+          ข้าม
+        </button>
+      </div>
+      {state === "error" ? <p role="alert" className="mt-1 text-xs text-[var(--danger)]">ส่งไม่สำเร็จ ลองอีกครั้ง</p> : null}
+    </form>
   );
 }
 
@@ -112,9 +184,9 @@ function ThumbsButtons({
             ? "text-[var(--primary)]"
             : "text-[var(--muted-2)] hover:text-[var(--foreground)]"
         }`}
-        aria-label="คำตอบดี"
+        aria-label="คำทำนายตรง"
         aria-pressed={feedback === "up"}
-        title="มีประโยชน์"
+        title="ตรง"
       >
         <ThumbIcon up />
       </button>
@@ -126,9 +198,9 @@ function ThumbsButtons({
             ? "text-[var(--danger)]"
             : "text-[var(--muted-2)] hover:text-[var(--foreground)]"
         }`}
-        aria-label="คำตอบไม่ดี"
+        aria-label="คำทำนายไม่ตรง"
         aria-pressed={feedback === "down"}
-        title="ไม่ค่อยตรง"
+        title="ไม่ตรง"
       >
         <ThumbIcon up={false} />
       </button>

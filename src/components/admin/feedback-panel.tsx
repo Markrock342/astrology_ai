@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { InsightState } from "@/lib/chat-insights";
 import { AdminPage, Button, Card, PageHeader, StatCard, adminFetch } from "./ui";
 import { adminDay } from "@/lib/admin-dates";
+import { FeedbackQualitySection } from "./feedback-quality";
 type Data = InsightState & { stats?: { up: number; down: number; satisfactionPct: number | null } };
 export function FeedbackPanel() {
   const [data, setData] = useState<Data | null>(null), [error, setError] = useState(""), [starting, setStarting] = useState(false);
@@ -30,7 +31,8 @@ export function FeedbackPanel() {
   const summary = data?.summary, stats = data?.stats;
   return <AdminPage>
     <PageHeader title="ภาพรวมคำถามและคำตอบ" description="AI จัดกลุ่มหัวข้อที่พบบ่อยจากคำถามและคำตอบทั้งหมด โดยแสดงเฉพาะภาพรวม" />
-    {stats && <div className="grid gap-3 sm:grid-cols-3"><StatCard label="👍 ดี" value={stats.up} tone="green" /><StatCard label="👎 ไม่ดี" value={stats.down} /><StatCard label="ความพึงพอใจ" value={stats.satisfactionPct == null ? "—" : `${stats.satisfactionPct.toFixed(0)}%`} /></div>}
+    {stats && <div className="grid gap-3 sm:grid-cols-3"><StatCard label="👍 ตรง" value={stats.up} tone="green" /><StatCard label="👎 ไม่ตรง" value={stats.down} /><StatCard label="สัดส่วนที่ตรง" value={stats.satisfactionPct == null ? "—" : `${stats.satisfactionPct.toFixed(0)}%`} /></div>}
+    <FeedbackQualitySection />
     <Card className="mt-4">
       <p className="text-sm">แสดงสูงสุดฝั่งละ 50 หัวข้อ · ตัดข้อมูลระบุตัวตนก่อนส่งสรุป · ซ่อนหัวข้อที่มาจากสมาชิกน้อยกว่า 3 คน</p>
       <p className="mt-2 text-xs leading-5 text-[var(--muted)]">ทุกครั้งที่กดจะใช้ค่า AI · «ประมวลผลข้อมูลล่าสุด» ส่งเฉพาะแชตใหม่ตั้งแต่ครั้งก่อน แล้วรวมกับหัวข้อเดิม · «ประมวลผลใหม่ทั้งหมด» อ่านทุกแชตอีกครั้ง (แพงกว่ามาก ใช้เมื่อมีการลบแชตจำนวนมาก) · คำตอบนับเฉพาะที่สำเร็จ หากข้อมูลไม่พอจะไม่สร้างหัวข้อเพิ่มให้ครบ 50</p>

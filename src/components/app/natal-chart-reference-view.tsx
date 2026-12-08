@@ -22,6 +22,7 @@ import {
   natalCategoryHref,
 } from "@/lib/chat-navigation-links";
 import type { Category } from "./nav-data";
+import { lagnaEdgeNotice } from "@/lib/lagna-edge-notice";
 
 const REVEAL_HOLD_MS = 560;
 
@@ -111,6 +112,8 @@ export function NatalChartReferenceView() {
         </div>
       </header>
 
+      <LagnaEdgeNotice text={lagnaEdgeNotice(chart.meta.lagnaEdge)} />
+
       <NatalCategoryBriefing
         label={category?.label}
         brief={brief}
@@ -169,6 +172,19 @@ export function NatalChartReferenceView() {
       </div>
       </div>
     </NatalReveal>
+  );
+}
+
+/** The lagna minutes from the next sign: the houses hang on the birth time. */
+function LagnaEdgeNotice({ text }: { text: string | null }) {
+  if (!text) return null;
+  return (
+    <p
+      role="note"
+      className="mb-5 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary)]/10 px-4 py-3 text-sm leading-6 text-[var(--foreground)]"
+    >
+      {text}
+    </p>
   );
 }
 

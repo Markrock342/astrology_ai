@@ -68,14 +68,15 @@ function fmtWindowDate(iso: string) {
   });
 }
 
-export function ReadingTracePanel() {
+export function ReadingTracePanel({ initialOpenId }: { initialOpenId?: string } = {}) {
   const [data, setData] = useState<ListData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [openId, setOpenId] = useState<string | null>(null);
+  // /admin/readings?id=… opens that reading (linked from the feedback page).
+  const [openId, setOpenId] = useState<string | null>(initialOpenId ?? null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
 

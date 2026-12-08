@@ -27,6 +27,10 @@ export type ReadingPromptTrace = {
     birthDisplay: string | null;
     source: string | null;
     planets: TracePlanet[];
+    /** Absent on traces written before Dec 2026. */
+    birthTimeKnown?: boolean;
+    /** The lagna was this near the next sign (≤ 15 min), or null; absent before Dec 2026. */
+    lagnaEdge?: { minutes: number; sign: string; earlier: boolean } | null;
   };
   transit: {
     lagna: string;

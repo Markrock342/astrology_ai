@@ -39,6 +39,18 @@ export type TaksaSlot = {
   sign?: string;
 };
 
+/**
+ * Minutes of birth time to the next lagna sign each way (null: none within
+ * the search window). Computed when read, never stored (lagna-edge.ts).
+ */
+export type LagnaEdge = {
+  lagna: string;
+  earlierMinutes: number | null;
+  earlierSign: string | null;
+  laterMinutes: number | null;
+  laterSign: string | null;
+};
+
 export type ChartSnapshot = {
   lagna: string;
   /** Degrees inside the lagna rasi, when known. */
@@ -70,6 +82,8 @@ export type ChartJson = {
     formulaLagna?: string;
     /** Why the myhora scrape was not used (short), when this chart fell back. */
     fallbackReason?: string;
+    /** Added by the chart API when the birth time is known; not stored. */
+    lagnaEdge?: LagnaEdge | null;
   };
   planets: PlanetSignRow[];
   chart?: ChartSnapshot;

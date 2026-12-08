@@ -172,7 +172,7 @@ test("a thumbs verdict reaches the SERVER and is persisted", async ({
 
   await page
     .getByTestId("message-actions")
-    .getByRole("button", { name: "คำตอบไม่ดี" })
+    .getByRole("button", { name: "คำทำนายไม่ตรง" })
     .click();
 
   const res = await waitForVerdict;
@@ -180,6 +180,21 @@ test("a thumbs verdict reaches the SERVER and is persisted", async ({
 
   expect(res.status(), "Feedback must be stored for the seeded assistant message").toBe(200);
   expect((await res.json()).data).toMatchObject({ messageId: ASSISTANT_MSG_ID, value: "DOWN" });
+
+  // The why, optional, goes to the admin's feedback page with the verdict.
+  const waitForReason = page.waitForResponse(
+    (r) =>
+      r.url().includes(`/api/messages/${ASSISTANT_MSG_ID}/feedback`) &&
+      r.request().method() === "POST" &&
+      Boolean(r.request().postDataJSON()?.reason),
+  );
+  const reasonForm = page.getByRole("form", { name: "เหตุผลที่ไม่ตรง" });
+  await reasonForm.getByLabel("ไม่ตรงตรงไหน? บอกเราสั้น ๆ ได้ (ไม่บังคับ)").fill("เรื่องงานไม่ตรง");
+  await reasonForm.getByRole("button", { name: "ส่ง", exact: true }).click();
+  const withReason = await waitForReason;
+  expect(withReason.request().postDataJSON()).toEqual({ value: "DOWN", reason: "เรื่องงานไม่ตรง" });
+  expect(withReason.status()).toBe(200);
+  await expect(page.getByText("ขอบคุณที่บอกเรา")).toBeVisible();
 });
 
 test("a long answer starts at its first line instead of scrolling past it", async ({
