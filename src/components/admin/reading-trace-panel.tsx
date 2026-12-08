@@ -357,7 +357,7 @@ function TraceDetail({ detail }: { detail: Detail }) {
                 {trace.window.pickedByUser ? " · ผู้ใช้เลือกวันเอง" : " · ระบบถอดจากคำถาม"}
               </span>
               <span className="text-xs text-[var(--muted)]">
-                โหมด {trace.answerMode === "brief" ? "กระชับ" : "ละเอียด"} · แพ็กเกจ {trace.plan}
+                {trace.answerMode === "brief" ? "ตอบสั้น (คำถามเจาะจงวัน)" : "ตอบปกติ"} · แพ็กเกจ {trace.plan}
               </span>
             </div>
           </Section>

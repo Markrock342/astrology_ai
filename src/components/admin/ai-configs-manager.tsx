@@ -19,20 +19,37 @@ import {
   Toggle, IconTile } from "./ui";
 import { GeminiBalanceCard } from "./gemini-balance-card";
 import { CreditReportCard } from "./credit-report-card";
+import { looksLikeUnmarkedBackup } from "@/lib/ai-config-roles";
 
 type Category = { id: string; nameTh: string; slug: string };
 type AIRole = "DETAILED" | "BRIEF" | "BACKUP";
 
 /** What each role does, in the words the admin chooses by. */
 const ROLE_OPTIONS: { value: "" | AIRole; label: string; hint: string }[] = [
-  { value: "", label: "อัตโนมัติ (ตามชื่อรุ่น Gemini)", hint: "แบบเดิม: ละเอียด = Gemini 3.7 Flash, กระชับ = ตัวที่ถูกที่สุด" },
-  { value: "DETAILED", label: "ตอบโหมดละเอียด", hint: "ใช้ตัวนี้ตอบเมื่อผู้ใช้เลือก「ละเอียด」" },
-  { value: "BRIEF", label: "ตอบโหมดกระชับ", hint: "ใช้ตัวนี้ตอบเมื่อผู้ใช้เลือก「กระชับ」และคำถามสั้นที่ต้องตอบตรง" },
-  { value: "BACKUP", label: "สำรอง (ใช้เมื่อตัวหลักล่ม)", hint: "ไม่ตอบเอง ใช้เมื่อตัวหลักล่ม — ตัวที่อยู่คนละบริษัทกับตัวที่ล่มจะถูกลองก่อน" },
+  {
+    value: "",
+    label: "อัตโนมัติ (เลือกตามชื่อรุ่น)",
+    hint: "ถ้าไม่มีแถวไหนตั้งเป็น「ตัวตอบหลัก」ระบบจะเลือก Gemini 3.7 / 3.6 Flash ตอบก่อน โดยไม่ดูชื่อแถว — ตัวที่ตั้งใจให้เป็นสำรอง ให้ตั้งบทบาท「สำรอง」",
+  },
+  {
+    value: "DETAILED",
+    label: "ตัวตอบหลัก",
+    hint: "ตอบทุกคำถามในแชต — แยกตัวของ Free กับ Pro ได้ที่「ใช้กับแพลน」",
+  },
+  {
+    value: "BRIEF",
+    label: "สร้างคำถามแนะนำต่อ",
+    hint: "ไม่ได้ตอบคำถามแล้ว (หน้าเว็บไม่มีโหมดกระชับ) ใช้แค่สร้างคำถามแนะนำท้ายคำตอบ — ไม่ตั้งก็ได้ ระบบจะใช้ตัวที่ถูกที่สุดที่ไม่ใช่ Lite",
+  },
+  {
+    value: "BACKUP",
+    label: "สำรอง (ใช้เมื่อตัวหลักล่ม)",
+    hint: "ไม่ตอบเอง ใช้เมื่อตัวหลักล่ม — ตัวที่อยู่คนละบริษัทกับตัวที่ล่มจะถูกลองก่อน",
+  },
 ];
 
 function roleLabel(role: AIRole | null): string {
-  return role === "DETAILED" ? "ละเอียด" : role === "BRIEF" ? "กระชับ" : role === "BACKUP" ? "สำรอง" : "อัตโนมัติ";
+  return role === "DETAILED" ? "ตัวตอบหลัก" : role === "BRIEF" ? "คำถามแนะนำต่อ" : role === "BACKUP" ? "สำรอง" : "อัตโนมัติ";
 }
 type Prompt = { id: string; name: string; type: string; enabled: boolean };
 type AIConfig = {
@@ -1141,7 +1158,7 @@ export function AiConfigsManager() {
             </button>
             {advancedOpen && (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                <Field label="Fallback config" hint="ใช้ตัวไหนแทนถ้าโมเดลนี้ล่ม">
+                <Field label="Fallback config" hint="ใช้ตัวไหนแทนถ้าโมเดลนี้ล่ม (ลองก่อนแถวที่ตั้งบทบาทสำรอง)">
                   <Select
                     value={form.fallbackConfigId}
                     onChange={(e) => setForm({ ...form, fallbackConfigId: e.target.value })}
@@ -1242,6 +1259,11 @@ export function AiConfigsManager() {
                         <Badge>{cfg.modelId}</Badge>
                         <Badge>บทบาท: {roleLabel(cfg.role)}</Badge>
                       </div>
+                      {looksLikeUnmarkedBackup(cfg) && (
+                        <p className="mt-1 text-[10px] text-[var(--danger)]">
+                          ชื่อบอกว่าเป็นตัวสำรอง แต่บทบาทยังเป็น「อัตโนมัติ」 ระบบอาจเลือกตัวนี้ตอบ — ตั้งบทบาทเป็น「สำรอง」
+                        </p>
+                      )}
                       {cfg.provider === "OPENAI" && (
                         <p className="mt-1 text-[10px] text-[var(--muted-2)]">
                           {cfg.baseUrl ? cfg.baseUrl : "OpenAI default endpoint"}
