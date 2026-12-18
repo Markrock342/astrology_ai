@@ -1,5 +1,6 @@
 import { CMS_KEYS } from "@/lib/cms-keys";
 import {
+  cmsChatUiSchema,
   cmsContactSchema,
   cmsDocumentSchema,
   cmsLandingFeaturesSchema,
@@ -25,6 +26,7 @@ export const SETTING_VALUE_SCHEMA_BY_KEY: Record<string, z.ZodType> = {
   [CMS_KEYS.consentBirthPrivacy]: cmsTextSchema,
   [CMS_KEYS.consentBirthEditLimit]: cmsTextSchema,
   [CMS_KEYS.contact]: cmsContactSchema,
+  [CMS_KEYS.chatUi]: cmsChatUiSchema,
   [CMS_KEYS.maintenanceMode]: cmsMaintenanceSchema,
   [CMS_KEYS.siteTheme]: cmsSiteThemeSchema,
   [CMS_KEYS.paymentInfo]: cmsPaymentInfoSchema,

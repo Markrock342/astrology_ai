@@ -132,6 +132,20 @@ export const cmsPaymentInfoSchema = z.object({
   unavailableNote: z.string().max(300).optional(),
 });
 
+export const cmsChatUiSchema = z.object({
+  guideTitle: z.string().trim().min(1).max(120),
+  guideSteps: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1).max(80),
+        body: z.string().trim().min(1).max(400),
+      }),
+    )
+    .min(1)
+    .max(8),
+  compactDisclaimer: z.string().trim().min(1).max(300),
+});
+
 export const cmsSeoSchema = z.object({
   title: z.string().min(1).max(60),
   description: z.string().min(1).max(160),
