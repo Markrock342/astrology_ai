@@ -137,7 +137,15 @@ export const cmsSeoSchema = z.object({
   description: z.string().min(1).max(160),
   ogTitle: z.string().max(60).optional(),
   ogDescription: z.string().max(160).optional(),
-  ogImageUrl: z.string().url().max(2000).optional().or(z.literal("")),
+  // The uploader fills in a site path (/api/media/…); metadataFromSeo makes it absolute.
+  ogImageUrl: z
+    .string()
+    .trim()
+    .max(2000)
+    .refine((v) => v === "" || /^(?:\/(?!\/)|https?:\/\/)\S+$/i.test(v), {
+      message: "ลิงก์รูปต้องขึ้นต้นด้วย / หรือ https://",
+    })
+    .optional(),
 });
 
 /**
