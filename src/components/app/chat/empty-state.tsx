@@ -2,19 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BrandMark } from "@/components/brand-logo";
-import { type CmsChatUi } from "@/lib/cms-keys";
-
-/**
- * Starter questions by topic, each with a subject AND a period — feedback:
- * a broad question gets a broad answer, and new users didn't know how to ask.
- */
-export const STARTER_GROUPS: Array<{ topic: string; questions: string[]; pro?: boolean }> = [
-  { topic: "หาวันดี", questions: ["เดือนนี้วันไหนดีที่สุดสำหรับเซ็นสัญญา", "สัปดาห์หน้าวันไหนเหมาะสัมภาษณ์งาน"] },
-  { topic: "การงาน", questions: ["เดือนหน้าเรื่องงานมีเกณฑ์เลื่อนตำแหน่งไหม", "ปีนี้ควรเปลี่ยนงานไหม"] },
-  { topic: "การเงิน", questions: ["เดือนนี้มีเกณฑ์ได้เงินก้อนไหม", "ปีหน้าการเงินต้องระวังอะไร"], pro: true },
-  { topic: "ความรัก", questions: ["ปีนี้จะเจอคนที่ใช่ไหม", "ช่วง 3 เดือนนี้ความรักเป็นยังไง"], pro: true },
-  { topic: "ดวงชีวิต", questions: ["นิสัยและจุดแข็งของฉันจากดวงกำเนิด", "ทั้งชีวิตจุดเปลี่ยนที่ดีสุดอายุเท่าไหร่"] },
-];
+import { CMS_DEFAULTS, CMS_KEYS, type CmsChatStarter, type CmsChatUi } from "@/lib/cms-keys";
 
 export const GUIDE_SEEN_KEY = "horasard.firstVisitGuide.v1";
 
@@ -82,17 +70,40 @@ export function FirstVisitGuide({ copy }: { copy: CmsChatUi }) {
   );
 }
 
-/** Four starters: the first question of each topic, topped up with seconds. */
-export function starterCards(plan: "FREE" | "PRO"): Array<{ topic: string; question: string }> {
-  const groups = STARTER_GROUPS.filter((g) => plan === "PRO" || !g.pro);
-  const out: Array<{ topic: string; question: string }> = [];
-  for (let round = 0; out.length < 4 && round < 2; round++) {
-    for (const g of groups) {
-      const question = g.questions[round];
-      if (question && out.length < 4) out.push({ topic: g.topic, question });
+/**
+ * Four starter cards, each with a subject AND a period — a broad question
+ * gets a broad answer, and new users didn't know how to ask. One card per
+ * topic first, in the admin's order, then topped up with the rest.
+ */
+export function starterCards(
+  plan: "FREE" | "PRO",
+  starters: CmsChatStarter[] = (CMS_DEFAULTS[CMS_KEYS.chatUi] as CmsChatUi).starters ?? [],
+): Array<{ topic: string; question: string }> {
+  const open = starters.filter((s) => plan === "PRO" || !s.pro);
+  const seen = new Set<string>();
+  const firsts: CmsChatStarter[] = [];
+  const rest: CmsChatStarter[] = [];
+  for (const s of open) {
+    if (seen.has(s.topic)) rest.push(s);
+    else {
+      seen.add(s.topic);
+      firsts.push(s);
     }
   }
-  return out;
+  return [...firsts, ...rest].slice(0, 4).map(({ topic, question }) => ({ topic, question }));
+}
+
+/** Plain text with **bold** runs, for the admin-edited welcome line. */
+function withBold(text: string) {
+  return text.split("**").map((part, i) =>
+    i % 2 === 1 ? (
+      <b key={i} className="font-semibold text-[var(--foreground)]">
+        {part}
+      </b>
+    ) : (
+      part
+    ),
+  );
 }
 
 /**
@@ -116,7 +127,7 @@ export function EmptyState({
   emailGate?: boolean;
   chatUi: CmsChatUi;
 }) {
-  const cards = starterCards(plan);
+  const cards = starterCards(plan, chatUi.starters);
 
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-17rem)] w-full max-w-2xl flex-col items-center justify-center py-6 text-center">
@@ -124,12 +135,13 @@ export function EmptyState({
         <BrandMark size={30} />
       </div>
       <h1 className="animate-fade-up stagger-1 mt-5 text-[1.625rem] font-semibold leading-snug text-[var(--foreground)]">
-        ถามดวงได้เลย
+        {chatUi.welcomeTitle || "ถามดวงได้เลย"}
       </h1>
-      <p className="animate-fade-up stagger-1 mt-2 max-w-md text-[15px] leading-relaxed text-[var(--muted)]">
-        ถามให้เจาะจงว่า <b className="font-semibold text-[var(--foreground)]">เรื่องอะไร ช่วงไหน</b>{" "}
-        แล้วอาจารย์จะดูดวงจรของช่วงนั้นให้
-      </p>
+      {chatUi.welcomeHint ? (
+        <p className="animate-fade-up stagger-1 mt-2 max-w-md text-[15px] leading-relaxed text-[var(--muted)]">
+          {withBold(chatUi.welcomeHint)}
+        </p>
+      ) : null}
       <div className="mt-8 grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
         {cards.map((c, i) => (
           <button

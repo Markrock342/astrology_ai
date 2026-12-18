@@ -20,7 +20,15 @@ export type CmsContact = { email: string; label?: string };
 
 export type CmsMaintenance = { enabled: boolean; message: string };
 
+export type CmsChatStarter = { topic: string; question: string; pro?: boolean };
+
 export type CmsChatUi = {
+  /** Welcome heading on an empty chat. Optional: rows saved before it existed. */
+  welcomeTitle?: string;
+  /** Line under the heading; wrap words in **…** to bold them. */
+  welcomeHint?: string;
+  /** Example-question cards; four are shown, `pro` ones only to Pro users. */
+  starters?: CmsChatStarter[];
   guideTitle: string;
   guideSteps: Array<{ title: string; body: string }>;
   compactDisclaimer: string;
@@ -384,6 +392,20 @@ export const CMS_DEFAULTS: Record<CmsKey, unknown> = {
     label: "ทีมงาน HoraSard",
   } satisfies CmsContact,
   [CMS_KEYS.chatUi]: {
+    welcomeTitle: "ถามดวงได้เลย",
+    welcomeHint: "ถามให้เจาะจงว่า **เรื่องอะไร ช่วงไหน** แล้วอาจารย์จะดูดวงจรของช่วงนั้นให้",
+    starters: [
+      { topic: "หาวันดี", question: "เดือนนี้วันไหนดีที่สุดสำหรับเซ็นสัญญา" },
+      { topic: "การงาน", question: "เดือนหน้าเรื่องงานมีเกณฑ์เลื่อนตำแหน่งไหม" },
+      { topic: "การเงิน", question: "เดือนนี้มีเกณฑ์ได้เงินก้อนไหม", pro: true },
+      { topic: "ความรัก", question: "ปีนี้จะเจอคนที่ใช่ไหม", pro: true },
+      { topic: "ดวงชีวิต", question: "นิสัยและจุดแข็งของฉันจากดวงกำเนิด" },
+      { topic: "หาวันดี", question: "สัปดาห์หน้าวันไหนเหมาะสัมภาษณ์งาน" },
+      { topic: "การงาน", question: "ปีนี้ควรเปลี่ยนงานไหม" },
+      { topic: "การเงิน", question: "ปีหน้าการเงินต้องระวังอะไร", pro: true },
+      { topic: "ความรัก", question: "ช่วง 3 เดือนนี้ความรักเป็นยังไง", pro: true },
+      { topic: "ดวงชีวิต", question: "ทั้งชีวิตจุดเปลี่ยนที่ดีสุดอายุเท่าไหร่" },
+    ],
     guideTitle: "เริ่มถามดวงใน 1 นาที",
     guideSteps: [
       { title: "พิมพ์คำถาม", body: "บอกเรื่องและช่วงเวลา เช่น “เดือนหน้าเรื่องงานเป็นอย่างไร” เพื่อให้คำตอบตรงประเด็น" },
@@ -653,7 +675,7 @@ export const CMS_META: Record<CmsKey, CmsMeta> = {
   },
   [CMS_KEYS.chatUi]: {
     group: "system",
-    help: "หัวข้อแนะนำผู้ใช้ครั้งแรกและข้อความเตือนสั้นใต้ช่องถาม",
+    help: "หัวข้อ \"ถามดวงได้เลย\" การ์ดคำถามตัวอย่าง คู่มือครั้งแรก และข้อความเตือนสั้นใต้ช่องถาม",
     where: "หน้าแชท /dashboard",
     previewPath: "/dashboard",
   },
@@ -769,3 +791,16 @@ export const LANDING_CMS_KEYS: CmsKey[] = [
   CMS_KEYS.landingTestimonials,
   CMS_KEYS.siteFooter,
 ];
+
+/** Fill fields a chat_ui row saved before they existed. */
+export function withChatUiDefaults(v: Partial<CmsChatUi> | null | undefined): Required<CmsChatUi> {
+  const d = CMS_DEFAULTS[CMS_KEYS.chatUi] as Required<CmsChatUi>;
+  return {
+    welcomeTitle: v?.welcomeTitle || d.welcomeTitle,
+    welcomeHint: v?.welcomeHint ?? d.welcomeHint,
+    starters: v?.starters?.length ? v.starters : d.starters,
+    guideTitle: v?.guideTitle || d.guideTitle,
+    guideSteps: v?.guideSteps?.length ? v.guideSteps : d.guideSteps,
+    compactDisclaimer: v?.compactDisclaimer || d.compactDisclaimer,
+  };
+}

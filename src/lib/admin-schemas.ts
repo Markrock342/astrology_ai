@@ -133,6 +133,19 @@ export const cmsPaymentInfoSchema = z.object({
 });
 
 export const cmsChatUiSchema = z.object({
+  welcomeTitle: z.string().trim().min(1).max(80).optional(),
+  welcomeHint: z.string().trim().max(200).optional(),
+  starters: z
+    .array(
+      z.object({
+        topic: z.string().trim().min(1).max(30),
+        question: z.string().trim().min(1).max(120),
+        pro: z.boolean().optional(),
+      }),
+    )
+    .min(1)
+    .max(20)
+    .optional(),
   guideTitle: z.string().trim().min(1).max(120),
   guideSteps: z
     .array(

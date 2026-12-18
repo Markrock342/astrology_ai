@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type {
   CmsContact,
+  CmsChatStarter,
   CmsChatUi,
   CmsDocument,
   CmsKey,
@@ -21,6 +22,7 @@ import {
   CMS_META,
   LANDING_CMS_KEYS,
   cmsKeysInGroup,
+  withChatUiDefaults,
 } from "@/lib/cms-keys";
 import {
   ContentEditorToolbar,
@@ -434,9 +436,72 @@ function SettingEditor({
     );
   }
   if (settingKey === CMS_KEYS.chatUi) {
-    const v = value as CmsChatUi;
+    const v = withChatUiDefaults(value as Partial<CmsChatUi>);
+    const setStarter = (index: number, patch: Partial<CmsChatStarter>) => {
+      const starters = [...v.starters];
+      starters[index] = { ...starters[index], ...patch };
+      onChange({ ...v, starters });
+    };
     return (
       <div className="grid gap-4">
+        <Field label="หัวข้อหน้าแชทว่าง" hint="ข้อความใหญ่กลางจอเมื่อเริ่มแชทใหม่">
+          <TextInput
+            value={v.welcomeTitle}
+            onChange={(e) => onChange({ ...v, welcomeTitle: e.target.value })}
+          />
+        </Field>
+        <Field label="คำอธิบายใต้หัวข้อ" hint="ครอบคำด้วย **…** เพื่อทำตัวหนา เช่น **เรื่องอะไร ช่วงไหน** · เว้นว่าง = ไม่แสดง">
+          <TextInput
+            value={v.welcomeHint}
+            onChange={(e) => onChange({ ...v, welcomeHint: e.target.value })}
+          />
+        </Field>
+        {/* Not a <Field>: that is a <label>, and a click on it would press the first button. */}
+        <div className="flex flex-col gap-1">
+          <span className="text-[11px] text-[var(--muted)]">การ์ดคำถามตัวอย่าง</span>
+          <div className="grid gap-2">
+            {v.starters.map((starter, index) => (
+              <div key={index} className="grid items-center gap-2 sm:grid-cols-[140px_1fr_auto_auto]">
+                <TextInput
+                  aria-label={`หัวข้อการ์ด ${index + 1}`}
+                  value={starter.topic}
+                  onChange={(e) => setStarter(index, { topic: e.target.value })}
+                />
+                <TextInput
+                  aria-label={`คำถามการ์ด ${index + 1}`}
+                  value={starter.question}
+                  onChange={(e) => setStarter(index, { question: e.target.value })}
+                />
+                <Toggle
+                  checked={Boolean(starter.pro)}
+                  onChange={(pro) => setStarter(index, { pro: pro || undefined })}
+                  label="Pro"
+                />
+                <Button
+                  variant="ghost"
+                  disabled={v.starters.length <= 1}
+                  onClick={() => onChange({ ...v, starters: v.starters.filter((_, i) => i !== index) })}
+                >
+                  ลบ
+                </Button>
+              </div>
+            ))}
+            <div>
+              <Button
+                variant="ghost"
+                disabled={v.starters.length >= 20}
+                onClick={() =>
+                  onChange({ ...v, starters: [...v.starters, { topic: "", question: "" }] })
+                }
+              >
+                เพิ่มการ์ด
+              </Button>
+            </div>
+          </div>
+          <span className="text-[10px] text-[var(--muted-2)]">
+            แสดง 4 ใบ: หัวข้อละ 1 ใบตามลำดับก่อน แล้วเติมด้วยข้อที่เหลือ · เปิด Pro = แสดงเฉพาะสมาชิก Pro
+          </span>
+        </div>
         <Field label="หัวข้อคู่มือครั้งแรก">
           <TextInput
             value={v.guideTitle}

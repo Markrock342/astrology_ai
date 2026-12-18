@@ -1,5 +1,5 @@
 import { ChatView } from "@/components/app/chat-view";
-import { CMS_DEFAULTS, CMS_KEYS, type CmsChatUi } from "@/lib/cms-keys";
+import { CMS_KEYS, withChatUiDefaults, type CmsChatUi } from "@/lib/cms-keys";
 import { getPublishedSetting } from "@/server/settings/settings-service";
 
 /**
@@ -11,9 +11,9 @@ import { getPublishedSetting } from "@/server/settings/settings-service";
  * so it does not eat the viewport while scrolling threads.
  */
 export default async function DashboardPage() {
-  const chatUi = (await getPublishedSetting(CMS_KEYS.chatUi).catch(
-    () => CMS_DEFAULTS[CMS_KEYS.chatUi],
-  )) as CmsChatUi;
+  const chatUi = withChatUiDefaults(
+    (await getPublishedSetting(CMS_KEYS.chatUi).catch(() => null)) as Partial<CmsChatUi> | null,
+  );
   return (
     <div className="flex flex-1 flex-col">
       <ChatView chatUi={chatUi} />
