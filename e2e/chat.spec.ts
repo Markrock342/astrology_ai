@@ -171,7 +171,7 @@ test("a thumbs verdict reaches the SERVER and is persisted", async ({
   );
 
   await page
-    .getByTestId("message-actions")
+    .getByRole("group", { name: "คำทำนายนี้ตรงไหม" })
     .getByRole("button", { name: "คำทำนายไม่ตรง" })
     .click();
 

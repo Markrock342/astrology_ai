@@ -39,7 +39,10 @@ export function MessageActions({
 }: MessageActionsProps) {
   if (!content.trim() && !failed) return null;
 
-  const showThumbs = role === "assistant" && Boolean(onFeedback) && !failed;
+  const canRate = role === "assistant" && Boolean(onFeedback) && !failed;
+  // The newest answer asks in words; older ones keep the two small icons.
+  const askInWords = canRate && pinned;
+  const showThumbs = canRate && !pinned;
 
   return (
     <>
@@ -91,7 +94,10 @@ export function MessageActions({
           onRetry={onRetry}
         />
       </div>
-      {showThumbs && feedback === "down" && messageId ? (
+      {askInWords ? (
+        <AccuracyPrompt feedback={feedback ?? null} onFeedback={onFeedback!} />
+      ) : null}
+      {canRate && feedback === "down" && messageId ? (
         <FeedbackReason key={messageId} messageId={messageId} />
       ) : null}
     </>
@@ -164,6 +170,60 @@ function FeedbackReason({ messageId }: { messageId: string }) {
       </div>
       {state === "error" ? <p role="alert" className="mt-1 text-xs text-[var(--danger)]">ส่งไม่สำเร็จ ลองอีกครั้ง</p> : null}
     </form>
+  );
+}
+
+/**
+ * "คำทำนายนี้ตรงไหม?" with worded buttons. Bare grey thumbs drew 15 votes on
+ * some 2,800 answers. Layout after Fumadocs' Feedback component (MIT).
+ */
+function AccuracyPrompt({
+  feedback,
+  onFeedback,
+}: {
+  feedback: FeedbackValue | null;
+  onFeedback: (value: FeedbackValue) => void;
+}) {
+  const base =
+    "press-scale inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium transition md:min-h-9";
+  const idle =
+    "border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] hover:border-[var(--primary)]/60 hover:bg-[var(--surface-2)]";
+  return (
+    <div
+      role="group"
+      aria-label="คำทำนายนี้ตรงไหม"
+      className="mt-2 flex basis-full flex-wrap items-center gap-2"
+    >
+      <span className="pr-1 text-[13px] text-[var(--foreground)]">คำทำนายนี้ตรงไหม?</span>
+      <button
+        type="button"
+        onClick={() => onFeedback("up")}
+        className={`${base} ${
+          feedback === "up"
+            ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]"
+            : idle
+        }`}
+        aria-label="คำทำนายตรง"
+        aria-pressed={feedback === "up"}
+      >
+        <ThumbIcon up />
+        ตรง
+      </button>
+      <button
+        type="button"
+        onClick={() => onFeedback("down")}
+        className={`${base} ${
+          feedback === "down"
+            ? "border-[var(--danger)] bg-[var(--danger)]/10 text-[var(--danger)]"
+            : idle
+        }`}
+        aria-label="คำทำนายไม่ตรง"
+        aria-pressed={feedback === "down"}
+      >
+        <ThumbIcon up={false} />
+        ไม่ตรง
+      </button>
+    </div>
   );
 }
 
