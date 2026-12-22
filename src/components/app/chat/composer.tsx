@@ -1,6 +1,6 @@
 "use client";
 
-import { formatRemainingUsage } from "@/lib/usage-budget-display";
+import { formatRemainingUsage, remainingUsageState } from "@/lib/usage-budget-display";
 import { useEffect, useImperativeHandle, useRef, useState, forwardRef } from "react";
 import { TransitDatePicker } from "../transit-date-picker";
 import { CompanionPicker } from "../companion-picker";
@@ -105,8 +105,10 @@ export const Composer = forwardRef<
   }, [value, draftKey]);
 
   const remaining = usageRemainingPercent ?? 0;
-  const lowUsage = remaining <= 20;
-  const usageExhausted = remaining <= 0;
+  const { low: lowUsage, exhausted: usageExhausted } = remainingUsageState(
+    usageRemainingPercent,
+    usageRemainingQuestions,
+  );
   const emailGate = needsEmailVerification && plan === "FREE";
   const placeholder = !aiEnabled
     ? "เปิดให้ใช้งานในเฟสถัดไป"

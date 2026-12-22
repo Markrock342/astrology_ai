@@ -288,7 +288,7 @@ export function ChatView({ chatUi }: { chatUi: CmsChatUi }) {
   }, []);
 
   const usageRemainingPercent =
-    usage?.remainingPercent ?? user?.usageRemainingPercent ?? 0;
+    usage?.remainingPercent ?? user?.usageRemainingPercent;
   const usageRemainingQuestions = usage?.remainingQuestions ?? user?.usageRemainingQuestions;
 
   /**

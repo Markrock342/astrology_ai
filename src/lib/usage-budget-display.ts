@@ -67,3 +67,22 @@ export function formatRemainingUsage(percent: number, questions?: number | null)
   }
   return formatRemainingChip(percent);
 }
+
+/**
+ * Out of questions, or nearly? Decided on the question count: the percentage
+ * is measured against the package round, so it reads 0% for someone whose
+ * round has ended but who still holds bought questions. With neither number
+ * (still loading) nobody is told they have run out — the server decides.
+ */
+export function remainingUsageState(
+  percent?: number | null,
+  questions?: number | null,
+): { exhausted: boolean; low: boolean } {
+  if (typeof questions === "number" && Number.isFinite(questions)) {
+    return { exhausted: questions <= 0, low: questions <= 3 };
+  }
+  if (typeof percent === "number" && Number.isFinite(percent)) {
+    return { exhausted: percent <= 0, low: percent <= 20 };
+  }
+  return { exhausted: false, low: false };
+}

@@ -30,6 +30,7 @@ export default async function AccountPage() {
           plan: me.plan,
           creditBalance: me.creditBalance,
           usageRemainingPercent: me.usageRemainingPercent,
+          usageRemainingQuestions: me.usageRemainingQuestions,
           usageUsedPercent: Math.max(0, 100 - me.usageRemainingPercent),
           usagePeriodEndsAt: me.proExpiresAt,
           subscription: null,

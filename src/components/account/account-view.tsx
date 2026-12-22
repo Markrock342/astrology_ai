@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatRemainingUsage, remainingUsageState } from "@/lib/usage-budget-display";
 import type { CmsPaymentInfo } from "@/lib/cms-keys";
 import { PaymentSubmitCard } from "./payment-submit-card";
 import { PackPurchase } from "./pack-purchase";
@@ -38,6 +39,7 @@ type MyPackage = {
   plan: "FREE" | "PRO";
   creditBalance: number;
   usageRemainingPercent: number;
+  usageRemainingQuestions?: number;
   usageUsedPercent: number;
   usagePeriodEndsAt: string | null;
   /** When Pro ends; null when it never does (admin-granted "ไม่มีวันหมดอายุ"). */
@@ -152,7 +154,8 @@ export function AccountView({
       ? Math.round((topUpPkg.usageBudgetUnits / proPkg.usageBudgetUnits) * 100)
       : undefined;
   const showTopUpBanner =
-    isPro && myPackage.usageRemainingPercent <= 20;
+    isPro &&
+    remainingUsageState(myPackage.usageRemainingPercent, myPackage.usageRemainingQuestions).low;
 
   // proEndsAt is the resolved answer (own subscription, else the promotion);
   // the raw subscription row is only a fallback for an older cached payload.
@@ -346,7 +349,10 @@ export function AccountView({
               <div className="mt-6 rounded-2xl border border-[var(--primary)]/35 bg-[var(--primary)]/10 px-4 py-3 text-sm text-[var(--muted)]">
                 usage เหลือ{" "}
                 <span className="font-semibold text-[var(--foreground)]">
-                  {myPackage.usageRemainingPercent}%
+                  {formatRemainingUsage(
+                    myPackage.usageRemainingPercent,
+                    myPackage.usageRemainingQuestions,
+                  )}
                 </span>{" "}
                 — เติม usage เพื่อถามต่อได้ไม่สะดุด
               </div>
