@@ -38,8 +38,8 @@ export function useMyUsage(
   const userQuestions = user?.usageRemainingQuestions;
 
   const load = useCallback(async () => {
-    const remainingPercent =
-      userPercent ?? fallbackLimits?.remainingPercent ?? 0;
+    const knownPercent = userPercent ?? fallbackLimits?.remainingPercent;
+    const remainingPercent = knownPercent ?? 0;
     setLoading(true);
     try {
       const res = await fetch(
@@ -72,10 +72,11 @@ export function useMyUsage(
         return;
       }
       setApiReady(false);
-      setUsage(buildFallback(remainingPercent, fallbackLimits));
+      // An unknown balance is not an empty one.
+      setUsage(knownPercent == null ? null : buildFallback(knownPercent, fallbackLimits));
     } catch {
       setApiReady(false);
-      setUsage(buildFallback(remainingPercent, fallbackLimits));
+      setUsage(knownPercent == null ? null : buildFallback(knownPercent, fallbackLimits));
     } finally {
       setLoading(false);
     }

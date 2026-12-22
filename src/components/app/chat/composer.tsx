@@ -26,6 +26,8 @@ export const Composer = forwardRef<
     categoryLocked?: boolean;
     usageRemainingPercent?: number;
     usageRemainingQuestions?: number;
+    /** Plan and balance not here yet: hold the box, without a word about usage. */
+    accountPending?: boolean;
     plan?: "FREE" | "PRO";
     needsEmailVerification?: boolean;
     transitDate?: string;
@@ -45,6 +47,7 @@ export const Composer = forwardRef<
     categoryLocked,
     usageRemainingPercent,
     usageRemainingQuestions,
+    accountPending = false,
     plan = "FREE",
     needsEmailVerification = false,
     transitDate = "",
@@ -183,7 +186,7 @@ export const Composer = forwardRef<
               if (!emailGate && !disabled) submit();
             }
           }}
-          disabled={!aiEnabled || emailGate || disabled || usageExhausted}
+          disabled={!aiEnabled || emailGate || disabled || accountPending || usageExhausted}
           placeholder={placeholder}
           className="block max-h-[200px] min-h-6 w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-base leading-6 text-[var(--foreground)] antialiased outline-none placeholder:text-[var(--muted)] disabled:cursor-not-allowed"
         />
@@ -211,7 +214,9 @@ export const Composer = forwardRef<
                 className="font-semibold tabular-nums text-[var(--foreground)]"
                 title="ประมาณจากคำถามทั่วไป คำถามยาว แชทยาว หรือโหมดละเอียดอาจใช้มากกว่านี้"
               >
-                {formatRemainingUsage(remaining, usageRemainingQuestions)}
+                {usageRemainingPercent == null && usageRemainingQuestions == null
+                  ? "…"
+                  : formatRemainingUsage(remaining, usageRemainingQuestions)}
               </span>
             </p>
           ) : null}
@@ -233,6 +238,7 @@ export const Composer = forwardRef<
               onClick={submit}
               disabled={
                 disabled ||
+                accountPending ||
                 !aiEnabled ||
                 categoryLocked ||
                 emailGate ||

@@ -226,3 +226,42 @@ test("a long answer starts at its first line instead of scrolling past it", asyn
   expect(questionTop).toBeGreaterThanOrEqual(scrollerTop - 4);
   expect(questionTop).toBeLessThan(scrollerTop + 160);
 });
+
+test("the balance still loading is not announced as used up", async ({ page }) => {
+  // The first paint read the unknown balance as 0: "usage หมดแล้ว" flashed on
+  // every open, then vanished and moved the box.
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const hold = async (route: import("@playwright/test").Route) => {
+    await gate;
+    await route.continue();
+  };
+  await page.route("**/api/app/bootstrap*", hold);
+  await page.route("**/api/me/usage*", hold);
+  await page.goto("/dashboard");
+  const box = page.getByRole("textbox", { name: "ข้อความคำถาม" });
+  await expect(box).toBeDisabled();
+  await expect(page.getByText("usage หมดแล้ว")).toHaveCount(0);
+  release();
+  await expect(box).toBeEnabled();
+  await expect(page.getByText("usage หมดแล้ว")).toHaveCount(0);
+});
+
+test("bought questions keep the chat open after the package round has ended", async ({ page }) => {
+  await page.route("**/api/app/bootstrap*", async (route) => {
+    const res = await route.fetch();
+    const json = await res.json();
+    Object.assign(json.data.me, { usageRemainingPercent: 0, usageRemainingQuestions: 23 });
+    await route.fulfill({ response: res, json });
+  });
+  await page.route("**/api/me/usage*", async (route) => {
+    const res = await route.fetch();
+    const json = await res.json();
+    Object.assign(json.data, { remainingPercent: 0, remainingQuestions: 23 });
+    await route.fulfill({ response: res, json });
+  });
+  await page.goto("/dashboard");
+  await expect(page.getByRole("textbox", { name: "ข้อความคำถาม" })).toBeEnabled();
+  await expect(page.getByText("23 คำถาม").filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText("usage หมดแล้ว")).toHaveCount(0);
+});

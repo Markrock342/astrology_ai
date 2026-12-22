@@ -95,6 +95,7 @@ export function ChatView({ chatUi }: { chatUi: CmsChatUi }) {
     refreshLight,
     pendingPayment,
     natalThreads,
+    loading: appLoading,
   } = useAppData();
   const category = useCategory(catSlug);
   const locked = isCategoryLocked(category, user?.plan ?? "FREE");
@@ -2151,6 +2152,7 @@ export function ChatView({ chatUi }: { chatUi: CmsChatUi }) {
               categoryLocked={locked}
               usageRemainingPercent={usageRemainingPercent}
               usageRemainingQuestions={usageRemainingQuestions}
+              accountPending={appLoading && !user}
               plan={user?.plan === "PRO" ? "PRO" : "FREE"}
               needsEmailVerification={Boolean(user?.needsEmailVerification)}
               transitDate={transitDateInput}
