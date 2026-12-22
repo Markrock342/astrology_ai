@@ -260,8 +260,12 @@ test("bought questions keep the chat open after the package round has ended", as
     Object.assign(json.data, { remainingPercent: 0, remainingQuestions: 23 });
     await route.fulfill({ response: res, json });
   });
+  const balance = page.waitForResponse((r) => r.url().includes("/api/me/usage"));
   await page.goto("/dashboard");
+  await balance;
   await expect(page.getByRole("textbox", { name: "ข้อความคำถาม" })).toBeEnabled();
   await expect(page.getByText("23 คำถาม").filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText("usage หมดแล้ว")).toHaveCount(0);
+  // The balance is asked for again once the account arrives; let that one go.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
