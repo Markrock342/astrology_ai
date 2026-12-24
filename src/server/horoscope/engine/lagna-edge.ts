@@ -7,7 +7,6 @@
 import type { BirthInputSnapshot, LagnaEdge } from "@/types/chart";
 import { resolvePlaceCoords } from "./newhora/data/placeCoordinates";
 import { fromFormulaPipeline } from "./newhora/formulas/pipeline";
-import { LAGNA_EDGE_WARN_MINUTES, nearLagnaEdge } from "@/lib/lagna-edge-notice";
 
 /** Searched this far each way; past it the lagna is not near an edge. */
 export const LAGNA_EDGE_SEARCH_MINUTES = 60;
@@ -74,25 +73,15 @@ export function computeLagnaEdge(input: BirthInputSnapshot): LagnaEdge | null {
   };
 }
 
-/** For the system prompt: what hangs on the birth time, and how to say it. */
-export function lagnaEdgeRule(edge: LagnaEdge | null | undefined): string | null {
-  const near = nearLagnaEdge(edge);
-  if (!near || !edge) return null;
-  const parts = [
-    edge.earlierMinutes != null && edge.earlierMinutes <= LAGNA_EDGE_WARN_MINUTES
-      ? `ถ้าเวลาเกิดเร็วกว่าที่กรอก ${edge.earlierMinutes} นาที ลัคนาจะเป็นราศี${edge.earlierSign}`
-      : null,
-    edge.laterMinutes != null && edge.laterMinutes <= LAGNA_EDGE_WARN_MINUTES
-      ? `ถ้าช้ากว่า ${edge.laterMinutes} นาที ลัคนาจะเป็นราศี${edge.laterSign}`
-      : null,
-  ].filter(Boolean);
-  return (
-    `กฎลัคนาใกล้รอยต่อราศี: ลัคนาของผู้ถามคือราศี${edge.lagna} แต่อยู่ใกล้รอยต่อ — ${parts.join(" และ ")} ` +
-    "ทุกภพ เรือน และเจ้าเรือนจะเปลี่ยนตามลัคนา ให้อ่านตามลัคนา" + edge.lagna + "ตามปกติ " +
-    "แต่ในคำตอบแรกของบทสนทนา (หรือเมื่อคำตอบอาศัยภพหรือเรือนเป็นหลัก) ให้บอกสั้น ๆ หนึ่งประโยคว่าข้อที่อ่านจากภพและเรือนขึ้นกับความแม่นของเวลาเกิด " +
-    "และแนะนำให้ตรวจเวลาเกิดจากสูติบัตร ส่วนที่อ่านจากดาวในราศี มาตรฐานดาว มุมระหว่างดาว และทักษา ไม่ได้รับผลจากเรื่องนี้ ไม่ต้องเตือนซ้ำทุกคำตอบ"
-  );
-}
+/**
+ * Answers no longer carry the birth-time caveat: it came back on every new
+ * chat and customers found it tiresome (Dec 2026). The chart page still shows
+ * the notice. Said outright, because earlier answers in a thread have it.
+ */
+export const NO_BIRTH_TIME_CAVEAT_RULE =
+  "กฎเรื่องเวลาเกิด (บังคับ): ผู้ถามให้เวลาเกิดไว้แล้ว ให้อ่านตามลัคนานั้นได้เลย " +
+  "ห้ามเตือนว่าเวลาเกิดอาจคลาดเคลื่อน ลัคนาหรือเรือนอาจเปลี่ยน หรือแนะนำให้ตรวจสูติบัตร แม้คำตอบก่อนหน้าในแชทจะเคยเตือนไว้ " +
+  "ยกเว้นผู้ใช้ถามเรื่องความแม่นของเวลาเกิดเองในข้อความล่าสุด";
 
 /**
  * The edge for a stored chart, or null when the chart's own lagna (myhora's,

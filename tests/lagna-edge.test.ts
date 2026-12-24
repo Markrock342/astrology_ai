@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeLagnaEdge, lagnaEdgeForChart, lagnaEdgeRule } from "@/server/horoscope/engine/lagna-edge";
+import { computeLagnaEdge, lagnaEdgeForChart, NO_BIRTH_TIME_CAVEAT_RULE } from "@/server/horoscope/engine/lagna-edge";
 import { computeNatalChartFormula } from "@/server/horoscope/engine/compute-chart";
 import { lagnaEdgeNotice, nearLagnaEdge } from "@/lib/lagna-edge-notice";
 
@@ -25,15 +25,17 @@ describe("lagna near a sign boundary", () => {
     expect(prev.chart!.lagna).toBe("สิงห์");
   });
 
-  it("tells the reading and the person only when the edge is close", () => {
+  it("tells the person on the chart page only when the edge is close", () => {
     const near = computeLagnaEdge({ ...bangkok, time: "07:24" });
     expect(nearLagnaEdge(near)).toEqual({ minutes: 10, sign: "ธนู", earlier: false });
-    expect(lagnaEdgeRule(near)).toContain("ถ้าช้ากว่า 10 นาที ลัคนาจะเป็นราศีธนู");
     expect(lagnaEdgeNotice(near)).toContain("ช้ากว่าที่กรอกไว้ 10 นาที ลัคนาจะเป็นราศีธนู");
     const far = computeLagnaEdge({ ...bangkok, time: "09:00" }); // 34 minutes from มกร
     expect(far?.laterMinutes).toBe(34);
-    expect(lagnaEdgeRule(far)).toBeNull();
     expect(lagnaEdgeNotice(far)).toBeNull();
+  });
+
+  it("keeps the birth-time caveat out of answers", () => {
+    expect(NO_BIRTH_TIME_CAVEAT_RULE).toContain("ห้ามเตือนว่าเวลาเกิดอาจคลาดเคลื่อน");
   });
 
   it("stays quiet when the chart shows another lagna than the engine finds", () => {

@@ -9,6 +9,7 @@ import {
   isRelationshipQuestion,
   isTimelineQuestion,
   normalizeQuestionForRouting,
+  periodRange,
   previousTimedQuestion,
   questionInContext,
   resolveMentionedDay,
@@ -102,7 +103,7 @@ export function planReading(input: {
   const dayPick = !pastEvent && isDayPickQuestion(intentQuestion);
   const checkDay =
     explicitDate ??
-    (detectFutureDatePromptTrigger(intentQuestion) === "explicit_date" ? transitWindow.sampleAt : null);
+    (detectFutureDatePromptTrigger(intentQuestion) === "explicit_date" && !periodRange(intentQuestion, now) ? transitWindow.sampleAt : null);
   const timelineQuestion = isTimelineQuestion(intentQuestion)
     ? intentQuestion
     : pastEvent

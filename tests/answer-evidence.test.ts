@@ -16,16 +16,27 @@ const natalPlanets = [
 
 describe("formatAnswerEvidence", () => {
   const chains = buildHouseChains({ lagna: "เมษ", planets: natalPlanets as never });
-  it("sets out the asked houses with lord, occupants and transits", () => {
+  it("reads a period in the team's order: transit, birth chart, ทักษาจร", () => {
     const links = linkTransitToNatal({
       natalLagna: "เมษ",
       natalPlanets: natalPlanets as never,
       transitPlanets: [{ planet: "เสาร์", siderealSign: "ตุลย์" }, { planet: "พฤหัสบดี", siderealSign: "มกร" }] as never,
     });
-    const text = formatAnswerEvidence({ focusHouses: [7, 11], chains, lagna: "เมษ", natalPlanets, transitLinks: links }).join("\n");
+    const text = formatAnswerEvidence({ focusHouses: [7, 11], chains, lagna: "เมษ", natalPlanets, transitLinks: links, taksaTag: (p) => (p === "เสาร์" ? "ปีนี้เป็นศรีจร" : null) }).join("\n");
+    // The planet passing through the asked house leads.
+    expect(text).toMatch(/ข้อ 1: ดาวจร = เสาร์จร อยู่ราศีตุลย์ → พื้นดวงเดิม = เข้าภพ 7 ปัตนิ[^\n]*ภพของเรื่องที่ถาม[^\n]*→ ทักษา = ปีนี้เป็นศรีจร/);
+    expect(text).toContain("กุมศุกร์เดิม (เจ้าเรือนปัตนิ เรื่องที่ถาม)");
+    // The birth chart's own lords come after, as support.
+    expect(text.indexOf("ใช้ประกอบเท่านั้น")).toBeGreaterThan(text.indexOf("ข้อ 2"));
+  });
+  it("covers a period question that names no topic", () => {
+    const links = linkTransitToNatal({ natalLagna: "เมษ", natalPlanets: natalPlanets as never, transitPlanets: [{ planet: "เสาร์", siderealSign: "ตุลย์" }] as never });
+    expect(formatAnswerEvidence({ focusHouses: [], chains, lagna: "เมษ", natalPlanets, transitLinks: links }).join("\n")).toContain("ดาวจร = เสาร์จร");
+  });
+  it("sets out the asked houses with lord and occupants for a birth-chart question", () => {
+    const text = formatAnswerEvidence({ focusHouses: [7, 11], chains, lagna: "เมษ", natalPlanets }).join("\n");
     expect(text).toContain("ภพ 7 ปัตนิ");
     expect(text).toContain("เจ้าเรือนคือศุกร์");
-    expect(text).toContain("เสาร์จรเดินเข้าภพนี้");
     // Planets in กุมภ์ (table spelling) count as inside ภพ 11.
     expect(text).toMatch(/ภพ 11[^\n]*ดาวเดิมในภพนี้: อังคาร พุธ/);
   });

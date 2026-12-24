@@ -458,7 +458,7 @@ const WILL_IT = /จะ.{1,30}(?:ไหม|มั้ย|หรือเปล่
 const SLOW_TRANSIT_EVENT =
   /(?:เสาร์|ราหู|พฤหัส(?:บดี)?|เกตุ|มฤตยู)(?!เดิม)(?:\s*จร)?\s*(?:เล็ง|ทับ|กุม|เข้า|แทรก|ถอย|ย้าย|โคจร)|ปีชง|เสาร์ห้า|ดวงตก|สะเดาะเคราะห์/;
 
-export function detectReadingIntent(question: string): ReadingIntent {
+export function detectReadingIntent(question: string, now = new Date()): ReadingIntent {
   const q = question.trim();
   // "แล้วเกตุเล็งลัคนาคืออะไร" asks what the birth-chart placement means.
   if (SLOW_TRANSIT_EVENT.test(q) && !/คืออะไร|หมายถึง|แปลว่า|ในดวง(?:เดิม|กำเนิด)|พื้นดวง/.test(q)) return "transit";
@@ -467,6 +467,8 @@ export function detectReadingIntent(question: string): ReadingIntent {
   // Every wording the future-date modal recognises (มะรืน, สองวันข้างหน้า,
   // อีก ๕ วัน, วันที่ 20/10 …) is a transit question too.
   if (detectFutureDatePromptTrigger(q)) return "transit";
+  // "ดวงการเงินถึงสิ้นปี", "ดวงปี 2570" were read from the birth chart alone.
+  if (periodRange(q, now) || yearPeriod(q, now)) return "transit";
   return "natal";
 }
 
@@ -537,6 +539,8 @@ export function monthSpanOf(question: string): number | null {
  */
 export function calendarPeriod(question: string, now = new Date()): { start: Date; end: Date; label: string } | null {
   const q = question.trim();
+  const range = periodRange(q, now);
+  if (range) return range;
   const p = partsOf(now);
   const at9 = (y: number, m: number, d: number) => bangkokCivilDate(y, m, d, "09:00");
   const today = at9(p.y, p.m, p.d);
@@ -568,7 +572,99 @@ export function calendarPeriod(question: string, now = new Date()): { start: Dat
   if (/เดือนนี้|ทั้งเดือน|สิ้นเดือน/.test(q) && !monthSpanOf(q)) {
     return { start: today, end: addCalendarDays(addCalendarMonths(at9(p.y, p.m, 1), 1), -1), label: "เดือนนี้" };
   }
-  return null;
+  return monthSpanOf(q) ? null : yearPeriod(q, now);
+}
+
+const PAST_MARK = "(?!\\s*(?:ที่แล้ว|ที่ผ่าน|ก่อน))";
+const PART_OF_YEAR = new RegExp(`(สิ้นปี|ปลายปี|ท้ายปี|กลางปี|ต้นปี)\\s*(หน้า|(?:พ\\.?\\s*ศ\\.?\\s*)?(25\\d\\d))?${PAST_MARK}`);
+const NAMED_YEAR = /(?<!เกิด\s{0,2})ปี\s*(?:พ\.?\s*ศ\.?\s*)?(25\d\d)(?!\d)/;
+/** Months a part of the year covers. */
+const YEAR_PARTS: Record<string, [number, number]> = {
+  ต้นปี: [1, 3],
+  กลางปี: [5, 8],
+  ปลายปี: [10, 12],
+  ท้ายปี: [10, 12],
+  สิ้นปี: [12, 12],
+};
+
+/** "สิ้นปี", "ต้นปีหน้า", "ปี 2570" — from today on; null when it has passed. */
+function yearPeriod(q: string, now: Date): { start: Date; end: Date; label: string } | null {
+  const p = partsOf(now);
+  const at9 = (y: number, m: number, d: number) => bangkokCivilDate(y, m, d, "09:00");
+  const today = at9(p.y, p.m, p.d);
+  const span = (y: number, from: number, to: number, label: string) => {
+    const end = addCalendarDays(addCalendarMonths(at9(y, to, 1), 1), -1);
+    if (end < today) return null;
+    const first = at9(y, from, 1);
+    return { start: first < today ? today : first, end, label };
+  };
+  const part = q.match(PART_OF_YEAR);
+  if (part) {
+    const [from, to] = YEAR_PARTS[part[1]!]!;
+    const said = part[3] ? toCeYear(Number(part[3])) : part[2] === "หน้า" ? p.y + 1 : null;
+    const label = `${part[1]}${part[2] === "หน้า" ? "หน้า" : ""}`;
+    // "ต้นปี" said in December is the one coming; "ต้นปีนี้" is not.
+    const thisYear = /^\s*นี้/.test(q.slice(part.index! + part[0].length));
+    return span(said ?? p.y, from, to, label) ?? (said || thisYear ? null : span(p.y + 1, from, to, label));
+  }
+  const year = q.match(NAMED_YEAR);
+  return year ? span(toCeYear(Number(year[1])), 1, 12, `ปี ${year[1]}`) : null;
+}
+
+const RANGE_TO = /(?<!คิด|พูด|หมาย|กล่าว|รวม|นึก|เข้า|ทำไม)(?:จนถึง|ถึง|ยัน)\s*(?=\S)/;
+
+/**
+ * "จากวันนี้ถึงสิ้นปี 2569", "1 ม.ค. ถึง 31 มี.ค. 2570" — a period with its end
+ * named. Only the first time word used to be read, so "วันนี้ถึงสิ้นปี" was
+ * answered from today's sky alone (23 Dec 2026).
+ */
+export function periodRange(question: string, now = new Date()): { start: Date; end: Date; label: string } | null {
+  const q = question.trim();
+  const cut = q.match(RANGE_TO);
+  if (!cut) return null;
+  const before = q.slice(0, cut.index);
+  const after = q.slice(cut.index! + cut[0].length);
+  const p = partsOf(now);
+  const today = bangkokCivilDate(p.y, p.m, p.d, "09:00");
+  const at9 = (d: Date) => {
+    const x = partsOf(d);
+    return bangkokCivilDate(x.y, x.m, x.d, "09:00");
+  };
+  const hasYear = (text: string) => /(?:25|20)\d\d/.test(text);
+
+  // The end must be what follows "ถึง", not a time word later in the question.
+  const near = after.slice(0, 32);
+  if (!/^(?:วันที่|เดือน|ช่วง|ปี|สิ้น|ปลาย|ท้าย|กลาง|ต้น|สัปดาห์|อาทิตย์|\d|ม\.?ค|ก\.?พ|มี|เม|พ|มิ|ก|ส\.?ค|สิง|ต|ธ)/.test(near)) return null;
+  const endDay = parseExplicitDate(near, now);
+  let end: Date | null = endDay ? at9(endDay) : null;
+  if (!end) {
+    const period = yearPeriod(near, now) ?? calendarPeriod(near, now);
+    end = period?.end ?? (/^ปีหน้า/.test(near) ? bangkokCivilDate(p.y + 1, 12, 31, "09:00") : null);
+  }
+  if (!end) return null;
+  if (end < today && endDay && !hasYear(near)) end = addCalendarMonths(end, 12);
+
+  let start = today;
+  const startDay = parseExplicitDate(before, now);
+  const bareDay = endDay ? before.match(/(?<!\d)(\d{1,2})\s*$/) : null;
+  const startMonth = startDay || bareDay ? null : calendarPeriod(before, now);
+  if (startDay) {
+    start = at9(startDay);
+    // "1 มกราคม ถึง 31 มีนาคม 2570": the year said once is the year of both.
+    if (!hasYear(before)) {
+      const e = partsOf(end);
+      const s = partsOf(start);
+      start = bangkokCivilDate(e.y, s.m, s.d, "09:00");
+      if (start > end) start = addCalendarMonths(start, -12);
+    }
+  } else if (bareDay && Number(bareDay[1]) >= 1 && Number(bareDay[1]) <= 31) {
+    const e = partsOf(end);
+    start = bangkokCivilDate(e.y, e.m, Math.min(Number(bareDay[1]), e.d), "09:00");
+    if (Number(bareDay[1]) > e.d) start = addCalendarMonths(start, -1);
+  } else if (startMonth) {
+    start = startMonth.start;
+  }
+  return end > start ? { start, end, label: "ช่วง" } : null;
 }
 
 export function resolveTransitWindow(
@@ -576,7 +672,7 @@ export function resolveTransitWindow(
   now = new Date(),
   override?: string | Date | null,
 ): TransitWindow {
-  const intent = detectReadingIntent(question);
+  const intent = detectReadingIntent(question, now);
   const picked = parseOverride(override);
   const q = question.trim();
 
@@ -608,7 +704,7 @@ export function resolveTransitWindow(
       null,
     );
   }
-  if (explicit) {
+  if (explicit && !periodRange(q, now)) {
     return windowOf(
       "transit",
       explicit,
@@ -619,7 +715,7 @@ export function resolveTransitWindow(
     );
   }
 
-  const period = parseRelativeSpan(q) ? null : calendarPeriod(q, now);
+  const period = periodRange(q, now) ?? (parseRelativeSpan(q) ? null : calendarPeriod(q, now));
   if (period) {
     // A week is read at its middle. A month is read at its start with a second
     // chart at its end — from one chart the model kept saying "ข้อมูลมีแค่วันที่ 7".
@@ -740,7 +836,8 @@ export function isPinpointQuestion(question: string): boolean {
   const q = question.trim();
   if (EXPLAIN_PATTERN.test(q) || isOverviewQuestion(q)) return false;
   // "14 ผมมีนัดคุยงาน" asks about that day — answer about that day.
-  const namesADay = BARE_DAY.test(q) || detectFutureDatePromptTrigger(q) === "explicit_date";
+  const namesADay =
+    !periodRange(q) && (BARE_DAY.test(q) || detectFutureDatePromptTrigger(q) === "explicit_date");
   return isDayPickQuestion(q) || PINPOINT_PATTERN.test(q) || namesADay;
 }
 

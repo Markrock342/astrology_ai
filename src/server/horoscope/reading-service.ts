@@ -3,7 +3,7 @@ import { UNIFIED_CHAT_CATEGORY_SLUG } from "@/lib/question-scope";
 import { prisma } from "@/server/db";
 import { AppError } from "@/lib/errors";
 import { assertCanRequestReading } from "@/server/horoscope/access-policy";
-import { lagnaEdgeForChart, lagnaEdgeRule } from "@/server/horoscope/engine/lagna-edge";
+import { lagnaEdgeForChart, NO_BIRTH_TIME_CAVEAT_RULE } from "@/server/horoscope/engine/lagna-edge";
 import { nearLagnaEdge } from "@/lib/lagna-edge-notice";
 import {
   assertWithinUsageLimits,
@@ -29,6 +29,7 @@ import {
   ANSWER_CONTRACT,
   SINGLE_TRANSIT_TIMING_RULE,
   TRANSIT_CALENDAR_RULE,
+  TRANSIT_READING_ORDER_RULE,
   CHAT_SUMMARY_RULE,
   isChatSummaryRequest,
   NO_PARTNER_CHART_RULE,
@@ -710,9 +711,7 @@ async function runReading(
   if (!profile.birthTimeKnown) {
     systemPrompt = `${systemPrompt}\n\n${UNKNOWN_TIME_RULE}`;
   } else {
-    // A lagna minutes from the next sign hangs on the remembered birth time.
-    const edgeRule = lagnaEdgeRule(lagnaEdge);
-    if (edgeRule) systemPrompt = `${systemPrompt}\n\n${edgeRule}`;
+    systemPrompt = `${systemPrompt}\n\n${NO_BIRTH_TIME_CAVEAT_RULE}`;
   }
   if (companionText) {
     systemPrompt = `${systemPrompt}\n\n${COMPANION_RULE}`;
@@ -743,7 +742,7 @@ async function runReading(
   }
   const intakeAnswers = parseIntakeAnswers(intakeRow?.answers);
   if (!timelineText && !dayScanText && transitWindow.intent === "transit") {
-    systemPrompt = `${systemPrompt}\n\n${transitCalendarText ? TRANSIT_CALENDAR_RULE : SINGLE_TRANSIT_TIMING_RULE}`;
+    systemPrompt = `${systemPrompt}\n\n${transitCalendarText ? TRANSIT_CALENDAR_RULE : SINGLE_TRANSIT_TIMING_RULE}\n\n${TRANSIT_READING_ORDER_RULE}`;
   }
   if (readingPlan.correction) {
     systemPrompt += "\n\nผู้ใช้กำลังท้วงคำตอบก่อนหน้า: เรื่องจริงในชีวิตที่ผู้ใช้เล่าและช่วงเวลาที่ผู้ใช้ยืนยันล่าสุดให้ยึดตามผู้ใช้ ถอนข้อสรุปที่ขัดกับเรื่องนั้นหรือตอบผิดเรื่อง แต่ตำแหน่งดาว มุม มาตรฐาน และทักษาให้ยึดตามบล็อก ห้ามใช้คำตอบเดิมเป็นหลักฐาน";
