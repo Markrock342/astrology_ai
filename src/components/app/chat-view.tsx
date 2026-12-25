@@ -1931,6 +1931,7 @@ export function ChatView({ chatUi }: { chatUi: CmsChatUi }) {
               plan={user?.plan ?? "FREE"}
               onPick={send}
               emailGate={emailGate}
+              pending={appLoading && !user}
               chatUi={chatUi}
             />
             {(state === "error" || state === "no-quota") && (

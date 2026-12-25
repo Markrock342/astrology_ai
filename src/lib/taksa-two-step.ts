@@ -25,6 +25,8 @@ export type TaksaPlanetLayers = {
   natal: string | null;
   /** This age year's role, e.g. "กาลกิณีจร"; null when the planet has none. */
   transit: string | null;
+  /** The next age year's role, when the period asked about passes the birthday. */
+  transitNext?: string | null;
 };
 
 export type TaksaTwoLayers = {
@@ -35,6 +37,8 @@ export type TaksaTwoLayers = {
   yearEnd: { year: number; month: number; day: number };
   birthDayHeading: string;
   centerIsBorivanTransit: boolean;
+  /** The age year that begins inside the period, if one does. */
+  next?: { yangKao: number; yearStart: { year: number; month: number; day: number } } | null;
 };
 
 const ORDER = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
@@ -85,11 +89,39 @@ export function computeTaksaTwoLayers(input: BirthInputSnapshot, asOf: Date): Ta
   };
 }
 
-/** Planet → this year's ทักษาจร, for checking an answer's claims. */
+/**
+ * The layers for a period. ทักษาจร turns on the birthday, so "ปีหน้า" holds two
+ * sets; only the first used to be given, for the whole year (Dec 2026).
+ */
+export function computeTaksaForPeriod(input: BirthInputSnapshot, from: Date, end: Date): TaksaTwoLayers {
+  const layers = computeTaksaTwoLayers(input, from);
+  const { year, month, day } = layers.yearEnd;
+  const birthday = new Date(year, month - 1, day + 1, 9);
+  if (end.getTime() < birthday.getTime()) return layers;
+  const after = computeTaksaTwoLayers(input, birthday);
+  const role = new Map(after.rows.map((r) => [r.planetNum, r.transit]));
+  return {
+    ...layers,
+    rows: layers.rows.map((r) => ({ ...r, transitNext: role.get(r.planetNum) ?? null })),
+    next: { yangKao: after.yangKao, yearStart: after.yearStart },
+  };
+}
+
+/** Planet → ทักษาจร in the period (both years' when it passes the birthday), for checking claims. */
 export function transitRoleSlots(layers: TaksaTwoLayers): Array<{ planet: string; taksa: string }> {
+  return layers.rows.flatMap((r) =>
+    [r.transit, r.transitNext].filter((t): t is string => Boolean(t)).map((taksa) => ({ planet: r.planet, taksa })),
+  );
+}
+
+/** Planet → what the answer's table shows: "ศรีจร", or "ศรีจร → เดชจร" across the birthday. */
+export function transitRoleLabels(layers: TaksaTwoLayers): Array<{ planet: string; taksa: string }> {
   return layers.rows
     .filter((r) => r.transit)
-    .map((r) => ({ planet: r.planet, taksa: r.transit! }));
+    .map((r) => ({
+      planet: r.planet,
+      taksa: r.transitNext && r.transitNext !== r.transit ? `${r.transit} → ${r.transitNext}` : r.transit!,
+    }));
 }
 
 const THAI_MONTH_SHORT = [
@@ -117,6 +149,7 @@ export function taksaLayerTag(row: TaksaPlanetLayers | undefined): string | null
   const parts = [
     row.natal ? `กำเนิดเป็น${row.natal}` : null,
     row.transit ? `ปีนี้เป็น${row.transit}` : null,
+    row.transitNext && row.transitNext !== row.transit ? `หลังวันเกิดในช่วงนี้เป็น${row.transitNext}` : null,
   ].filter(Boolean);
   return parts.length ? parts.join(" · ") : null;
 }
@@ -128,9 +161,15 @@ export function formatTaksaTwoStepForPrompt(layers: TaksaTwoLayers): string {
     `ชั้น 2 ทักษาจรปีนี้ — ปีอายุย่างเข้า ${layers.yangKao} คือ ${thaiDate(layers.yearStart)} ถึง ${thaiDate(layers.yearEnd)} ` +
       "(นับจากวันเกิดถึงวันเกิดปีถัดไป ไม่ใช่ปีปฏิทิน) — ตัวชี้ขาดดีร้ายของช่วงที่ถาม" +
       (layers.centerIsBorivanTransit ? " · ปีนี้บริวารจรตกตากลาง (เกตุ)" : ""),
+    ...(layers.next
+      ? [
+          `ช่วงที่ถามข้ามวันเกิด ทักษาจรจึงมี 2 ชุด: ก่อน ${thaiDate(layers.next.yearStart)} ใช้ 'ปีนี้' · ตั้งแต่ ${thaiDate(layers.next.yearStart)} (ย่างเข้า ${layers.next.yangKao}) ใช้ 'หลังวันเกิด' ` +
+            "ต้องบอกผู้ถามว่าผลเปลี่ยนตั้งแต่วันเกิด และห้ามใช้ชุดเดียวตัดสินทั้งช่วง",
+        ]
+      : []),
     "ดาวแต่ละดวง:",
     ...layers.rows.map(
-      (r) => `- ${r.planet}: กำเนิด ${r.natal ?? "—"} · ปีนี้ ${r.transit ?? "—"}`,
+      (r) => `- ${r.planet}: กำเนิด ${r.natal ?? "—"} · ปีนี้ ${r.transit ?? "—"}${layers.next ? ` · หลังวันเกิด ${r.transitNext ?? "—"}` : ""}`,
     ),
     "วิธีใช้ทุกครั้งที่อ่านดวงช่วงเวลา: (1) แยกดูชั้น 1 ก่อน ว่าดาวของเรื่องที่ถามเป็นทักษาอะไรในดวงกำเนิด = พื้นเดิมหนุนหรือถ่วง " +
       "(2) แล้วชี้ขาดด้วยชั้น 2 ว่าดาวดวงเดียวกันปีนี้เป็นทักษาจรอะไร = ปีนี้ออกผลดีหรือร้าย " +

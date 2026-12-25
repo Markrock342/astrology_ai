@@ -115,6 +115,7 @@ export function EmptyState({
   plan,
   onPick,
   emailGate = false,
+  pending = false,
   chatUi,
 }: {
   categories: Array<{
@@ -125,6 +126,8 @@ export function EmptyState({
   plan: "FREE" | "PRO";
   onPick: (q: string) => void;
   emailGate?: boolean;
+  /** Plan not known yet: hold the cards' places instead of showing the Free set. */
+  pending?: boolean;
   chatUi: CmsChatUi;
 }) {
   const cards = starterCards(plan, chatUi.starters);
@@ -143,7 +146,15 @@ export function EmptyState({
         </p>
       ) : null}
       <div className="mt-8 grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
-        {cards.map((c, i) => (
+        {pending
+          ? cards.map((c) => (
+              <div
+                key={c.question}
+                aria-hidden
+                className="min-h-[4.5rem] rounded-[1rem] border border-[var(--border)] bg-[var(--surface)] shadow-sm"
+              />
+            ))
+          : cards.map((c, i) => (
           <button
             key={c.question}
             type="button"

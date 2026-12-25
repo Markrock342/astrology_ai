@@ -89,7 +89,8 @@ describe("future date confirmation", () => {
     expect(suggestedFutureDateKey("มะรืนการเงินเป็นยังไง", NOW)).toBe("2026-09-10");
     // เดือนหน้า is the whole of next month, read from its first day.
     expect(suggestedFutureDateKey("เดือนหน้าการงาน", NOW)).toBe("2026-10-01");
-    expect(suggestedFutureDateKey("ปีหน้าความรัก", NOW)).toBe("2027-09-08");
+    // ปีหน้า is the whole year, read from its first day.
+    expect(suggestedFutureDateKey("ปีหน้าความรัก", NOW)).toBe("2027-01-01");
   });
 });
 

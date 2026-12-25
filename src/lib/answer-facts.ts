@@ -68,7 +68,11 @@ export function findWrongTaksaClaims(
   answer: string,
   slots: Array<{ planet: string; taksa: string }>,
 ): TaksaClaimIssue[] {
-  const roleOf = new Map(slots.filter((s) => s.planet).map((s) => [s.planet, s.taksa.replace(/จร$/, "")]));
+  // A period across the birthday has two roles per planet; either is right.
+  const roleOf = new Map<string, string[]>();
+  for (const s of slots) {
+    if (s.planet) roleOf.set(s.planet, [...(roleOf.get(s.planet) ?? []), s.taksa.replace(/จร$/, "")]);
+  }
   if (!roleOf.size) return [];
   const planetAlt = PLANETS.join("|");
   const re = new RegExp(
@@ -80,11 +84,11 @@ export function findWrongTaksaClaims(
   for (const m of answer.matchAll(re)) {
     const planet = canon(m[1]!);
     const actual = roleOf.get(planet);
-    if (!actual || actual === m[2]) continue;
+    if (!actual || actual.includes(m[2]!)) continue;
     const key = `${planet}:${m[2]}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ planet, claimed: `${m[2]}จร`, actual: `${actual}จร`, excerpt: m[0] });
+    out.push({ planet, claimed: `${m[2]}จร`, actual: actual.map((a) => `${a}จร`).join(" แล้วเป็น"), excerpt: m[0] });
   }
   return out;
 }

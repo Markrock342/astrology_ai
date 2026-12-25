@@ -127,7 +127,7 @@ import { rewriteWrongClaims } from "@/server/ai/fact-repair";
 import { leadWithDay } from "@/lib/day-scan";
 import { isCompatibilityQuestion, matchAskedPeriod, tidyAnswer } from "@/lib/answer-tidy";
 import { formatQuestionFocus, questionTopics } from "@/lib/question-topics";
-import { computeTaksaTwoLayers, formatTaksaTwoStepForPrompt, transitRoleSlots } from "@/lib/taksa-two-step";
+import { computeTaksaForPeriod, formatTaksaTwoStepForPrompt, transitRoleLabels, transitRoleSlots } from "@/lib/taksa-two-step";
 
 export { buildKnowledgePrompt } from "@/server/horoscope/knowledge-retrieval";
 
@@ -644,7 +644,7 @@ async function runReading(
   // with ทักษาจร when left to look each planet up in two separate lists).
   const taksaLayers =
     !timelineText && !dayScanText && transitWindow.intent === "transit"
-      ? computeTaksaTwoLayers(natalChart.input, transitWindow.sampleAt)
+      ? computeTaksaForPeriod(natalChart.input, transitWindow.sampleAt, transitWindow.end)
       : null;
   const taksaSlots = taksaLayers ? transitRoleSlots(taksaLayers) : null;
   // A period is walked day by day for its sign changes, so "วันไหน" inside a
@@ -1037,7 +1037,7 @@ async function runReading(
         rows: natalChart.planets,
         taksa: (natalChart.chart?.taksa ?? []).filter((t) => t.planet).map((t) => ({ planet: t.planet, taksa: t.taksa })),
       },
-      transit: transitChart ? { rows: transitChart.planets, taksa: taksaSlots ?? [] } : null,
+      transit: transitChart ? { rows: transitChart.planets, taksa: taksaLayers ? transitRoleLabels(taksaLayers) : [] } : null,
     });
     if (table.changed.length) console.warn(`[answer-table] ${table.changed.join(", ")}`);
     cleanText = dropRepeatedProLine(

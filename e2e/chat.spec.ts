@@ -242,8 +242,12 @@ test("the balance still loading is not announced as used up", async ({ page }) =
   const box = page.getByRole("textbox", { name: "ข้อความคำถาม" });
   await expect(box).toBeDisabled();
   await expect(page.getByText("usage หมดแล้ว")).toHaveCount(0);
+  // Nor the Free example cards, swapped for the plan's own a moment later.
+  const cards = page.locator("button.group\\/card");
+  await expect(cards).toHaveCount(0);
   release();
   await expect(box).toBeEnabled();
+  await expect(cards).toHaveCount(4);
   await expect(page.getByText("usage หมดแล้ว")).toHaveCount(0);
 });
 
